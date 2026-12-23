@@ -1,0 +1,34 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+// Only expose the demo and its compiled modules.
+const routes = new Map([
+  ['/', ['demo/blog/index.html', 'text/html']],
+  ['/style.css', ['demo/blog/style.css', 'text/css']],
+  ['/landscape.svg', ['demo/blog/landscape.svg', 'image/svg+xml']],
+  ['/demo/blog/app.js', ['dist/demo/blog/app.js', 'text/javascript']],
+  ['/packages/core/change.js', ['dist/packages/core/change.js', 'text/javascript']],
+])
+
+export function serve(port) {
+  return createServer(async (req, res) => {
+    const file = routes.get(req.url)
+    if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
+    try {
+      const content = await readFile(new URL('../' + file[0], import.meta.url))
+      res.writeHead(200, {
+        'Content-Type': file[1] + '; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'",
+      }).end(content)
+    } catch {
+      res.writeHead(500).end('Missing demo asset. Run npm run build.')
+    }
+  }).listen(port, '127.0.0.1')
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = serve(Number(process.env.PORT || 4173))
+  server.on('listening', () => console.log('Heimdall  http://127.0.0.1:' + server.address().port))
+}

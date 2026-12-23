@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "description": "Heimdall MVP 人工验收夹具，使用固定逻辑 ID。只比较 expect 明列的投影字段，数组中的 ID 按集合比较。所有毫秒值均为模拟输入，不是性能结果。",
+  "fixtures": {
+    "blogV1": {
+      "version": 1,
+      "segments": [
+        {"id": "s1", "text": "帮我做个个人博客"},
+        {"id": "s2", "text": "背景用黑色，嗯，不对，改成米白色"},
+        {"id": "s3", "text": "音乐播放器先别做"},
+        {"id": "s4", "text": "不要引入第三方 UI 框架"}
+      ],
+      "items": [
+        {"id": "blog", "key": "site.type", "value": "个人博客", "state": "active", "segmentId": "s1"},
+        {"id": "black", "key": "page.background", "value": "黑色", "state": "withdrawn", "segmentId": "s2"},
+        {"id": "beige", "key": "page.background", "value": "米白色", "state": "active", "segmentId": "s2", "supersedes": "black"},
+        {"id": "player", "key": "component.player", "value": "音乐播放器", "state": "deferred", "segmentId": "s3"},
+        {"id": "noUi", "key": "dependency.ui", "value": "禁止引入第三方 UI 框架", "state": "constraint", "segmentId": "s4"}
+      ]
+    },
+    "resume": {"id": "s5", "text": "播放器也做了吧，放在右下角"},
+    "target": {"sessionId": "demo", "agentId": "main", "turn": 7}
+  },
+  "intentCases": [
+    {
+      "id": "I01",
+      "input": {"segmentsRef": "blogV1.segments"},
+      "expect": {"itemsRef": "blogV1.items", "excludedFromPrompt": ["黑色"], "sendCalls": 0}
+    },
+    {
+      "id": "I02",
+      "input": {"deliveredRef": "blogV1", "segmentRef": "resume"},
+      "expect": {"resumed": ["player"], "position": "右下角", "constraints": ["noUi"], "unchangedActive": ["beige", "blog"], "playerCount": 1, "sendCalls": 0}
+    },
+    {
+      "id": "I03",
+      "input": {"deliveredRef": "blogV1", "text": "要不试试红色？"},
+      "expect": {"pending": true, "activeBackground": "米白色", "sendCalls": 0}
+    },
+    {
+      "id": "I04",
+      "input": {"deliveredRef": "blogV1", "text": "这次直接用一个第三方 UI 框架"},
+      "expect": {"conflictsWith": ["noUi"], "requiresResolution": true, "sendCalls": 0}
+    },
+    {
+      "id": "I05",
+      "input": {"deliveredRef": "blogV1", "text": "刚才那个算了", "candidateIds": ["beige", "player"]},
+      "expect": {"requiresResolution": true, "removed": [], "sendCalls": 0}
+    },
+    {
+      "id": "I06",
+      "input": {"partial": ["不要删除首页", "要删除首页"], "final": "要删除首页"},
+      "expect": {"requiresResolution": true, "sendCalls": 0}
+    },
+    {
+      "id": "I07",
+      "input": {"deliveredRef": "blogV1", "segmentRef": "resume", "after": "undo"},
+      "expect": {"deferred": ["player"], "diffEmpty": true, "sendCalls": 0}
+    },
+    {
+      "id": "I08",
+      "input": {"text": "按钮文案写“不要登录”"},
+      "expect": {"buttonText": "不要登录", "constraints": [], "sendCalls": 0}
+    }
+  ],
+  "timingCases": [
+    {"id": "T01", "input": {"stableText": "背景改成", "silenceMs": 1100, "holdExtraMs": 0}, "expect": {"thresholdMs": 1400, "enterReview": false}},
+    {"id": "T02", "input": {"stableText": "背景用米白色", "silenceMs": 1100, "holdExtraMs": 0}, "expect": {"thresholdMs": 700, "enterReview": true}},
+    {"id": "T03", "input": {"stableText": "背景改成", "silenceMs": 1500, "holdExtraMs": 0}, "expect": {"thresholdMs": 1400, "enterReview": true}},
+    {"id": "T04", "input": {"stableText": "背景改成", "silenceMs": 1500, "holdExtraMs": 200}, "expect": {"thresholdMs": 1600, "enterReview": false}},
+    {"id": "T05", "input": {"stableText": "背景用米白色", "silenceMs": 800, "holdExtraMs": 1000}, "expect": {"thresholdMs": 700, "enterReview": true}}
+  ],
+  "deliveryDefaults": {
+    "boundTargetRef": "target",
+    "currentTargetRef": "target",
+    "status": "running",
+    "confirmed": true,
+    "requestId": "demo-v2",
+    "deliveredRef": "blogV1",
+    "changeRef": "resume",
+    "clicks": 1
+  },
+  "deliveryCases": [
+    {"id": "D01", "override": {"clicks": 2, "events": ["inserted", "claimed", "user/message"]}, "expect": {"steerCalls": 1, "deliveredVersion": 2, "verified": false}},
+    {"id": "D02", "override": {"status": "idle"}, "expect": {"steerCalls": 0, "deliveredVersion": 1}},
+    {"id": "D03", "override": {"currentTargetRef": null, "currentTarget": {"sessionId": "other", "agentId": "main", "turn": 7}}, "expect": {"steerCalls": 0, "deliveredVersion": 1}},
+    {"id": "D04", "override": {"currentTargetRef": null, "currentTarget": {"sessionId": "demo", "agentId": "main", "turn": 8}}, "expect": {"steerCalls": 0, "deliveredVersion": 1}},
+    {"id": "D05", "override": {"confirmed": false}, "expect": {"steerCalls": 0, "deliveredVersion": 1}},
+    {"id": "D06", "override": {"events": ["inserted", "claimed", "timeout"]}, "expect": {"steerCalls": 1, "deliveredVersion": 1, "deliveryState": "unknown"}},
+    {"id": "D07", "override": {"events": ["inserted", "discarded"]}, "expect": {"steerCalls": 1, "deliveredVersion": 1, "deliveryState": "discarded"}}
+  ]
+}

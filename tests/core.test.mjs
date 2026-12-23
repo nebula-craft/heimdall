@@ -1,0 +1,31 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { plan, parse } from '../dist/packages/core/change.js'
+
+const cases = JSON.parse(readFileSync(new URL('../docs/acceptance-cases.json', import.meta.url)))
+const first = { id: 'post-01.read', name: '文章 01', top: 24, label: '阅读全文' }
+
+test('改口只保留最终位移，草稿保留原有约束和对象', () => {
+  const p = plan(first, '把这个往下移 12……不对，16 像素。手机上别动。')
+  assert.deepEqual(p.change, { kind: 'offset', delta: 16, withdrawn: 12 })
+  assert.match(p.draft, /24 → 40 px/)
+  assert.doesNotMatch(p.draft, /12/)
+  assert.match(p.draft, /post-01\.read/)
+  assert.match(p.draft, /窄屏布局和按钮文案保持不变/)
+  assert.match(p.draft, /播放器继续暂缓/)
+  assert.match(p.draft, /禁止新增第三方 UI 框架/)
+})
+
+test('I08 引号内的否定是文案', () => {
+  const example = cases.intentCases.find(c => c.id === 'I08')
+  assert.deepEqual(parse(example.input.text), { kind: 'label', value: example.expect.buttonText })
+})
+
+test('位移边界取实际起点，未知范围和含糊输入拒绝预览', () => {
+  assert.match(plan(first, '上移16px').diff, /→ 8 px/)
+  assert.match(plan(first, '下移32像素').diff, /→ 56 px/)
+  for (const input of ['', '上移17', '下移33', '不要下移16', '所有按钮下移16', '下移12或16', '下移12，手机也动', '文案改成“阅读全文”', '下移12。引入第三方 UI 框架', '改成“”']) {
+    assert.throws(() => plan(first, input), Error, input)
+  }
+})

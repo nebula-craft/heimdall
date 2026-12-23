@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heimdall · 个人博客预览</title>
+  <link rel="icon" href="/landscape.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/demo/blog/app.js"></script>
+</head>
+<body>
+  <header>
+    <b class="brand"><svg width="29" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true"><path d="M2 2h5v10h4V5h3v20h-3v-8H7v11H2zM28 2h-5v10h-4V5h-3v20h3v-8h4v11h5z"/></svg>Heimdall</b>
+    <span class="path">个人博客</span>
+    <span class="status">本地演示</span>
+  </header>
+  <main>
+    <section class="canvas" aria-label="博客预览">
+      <div class="bar">
+        <strong><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg><span id="viewport"></span></strong>
+        <button id="reset">↺ 重置演示</button>
+      </div>
+      <div class="paper">
+        <div class="cover">
+          <small>FIELD NOTES &nbsp; / &nbsp; VOL. 01</small>
+          <h1>山野手记</h1>
+          <p>写下走过的路，和沿途的风景。</p>
+        </div>
+        <div class="entries">
+          <div class="index"><b>最新文章</b><small>02 POSTS</small></div>
+          <article>
+            <small>01 &nbsp; / &nbsp; 2026.10.18</small>
+            <h2>清晨，走进雾里的松林</h2>
+            <p>天刚亮，山路还带着昨夜的雨水。</p>
+            <button data-instance="post-01.read"><span>阅读全文</span></button>
+          </article>
+          <article>
+            <small>02 &nbsp; / &nbsp; 2026.09.27</small>
+            <h2>沿着湖岸，等一场日落</h2>
+            <p>最后一班渡船离岸，湖面慢慢静了下来。</p>
+            <button data-instance="post-02.read"><span>阅读全文</span></button>
+          </article>
+        </div>
+      </div>
+      <div class="hint" id="probe" role="status">点击任一「阅读全文」选中按钮，也可悬停后按 <kbd>F8</kbd></div>
+    </section>
+    <aside aria-label="变更面板">
+      <div class="heading"><h2>变更草稿</h2><button id="undo" disabled>撤销预览</button></div>
+      <div class="field">
+        <b>选中对象</b>
+        <div id="target"></div>
+      </div>
+      <label for="instruction">修改指令</label>
+      <textarea id="instruction" rows="3" maxlength="180" spellcheck="false" placeholder="例如，下移 16 像素">把这个往下移 12……不对，16 像素。手机上别动。</textarea>
+      <div class="examples">
+        <button id="move">下移 16 px</button>
+        <button id="rename">改为“继续阅读”</button>
+      </div>
+      <div class="actions">
+        <button id="preview" class="primary">预览修改</button>
+        <button id="compare" disabled>按住看原样</button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <section class="review">
+        <b>修改范围</b>
+        <p id="diff"></p>
+        <p id="scope"></p>
+        <ul id="protections"></ul>
+      </section>
+      <details id="details" hidden>
+        <summary>查看草稿全文</summary>
+        <pre id="draft" tabindex="0"></pre>
+      </details>
+      <button id="copy" disabled>确认并复制草稿</button>
+      <p class="note" id="receipt" role="status">仅复制文字，请在编程助手中检查后发送。</p>
+    </aside>
+  </main>
+</body>
+</html>

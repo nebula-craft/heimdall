@@ -1,0 +1,98 @@
+:root { --ink:#1d2c29; --muted:#63716c; --green:#086652; --line:#dce2de; --serif:"Songti SC","Noto Serif CJK SC",serif; font:14px/1.55 "PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); }
+* { box-sizing:border-box }
+body,h1,h2,p,pre { margin:0 }
+button,textarea { font:inherit; color:inherit; background:white; border:1px solid #cbd4cf; border-radius:7px; padding:9px 14px }
+button { cursor:pointer; font-weight:500 }
+button:hover:enabled { background:#eff7f3; border-color:var(--green) }
+button:disabled { cursor:default; color:#88948f; background:#f2f4f3; border-color:#e3e7e5 }
+:focus-visible { outline:3px solid #089780; outline-offset:3px }
+header,.brand,.bar,.bar strong,.heading,.index,.actions,.examples { display:flex; align-items:center; gap:10px }
+header,.bar,.heading,.index { justify-content:space-between }
+header { height:64px; padding:0 3%; border-bottom:1px solid var(--line) }
+.brand { font:700 22px/1.2 "Avenir Next",sans-serif; letter-spacing:-.8px }
+.brand svg { color:var(--green) }
+.path { padding-left:20px; border-left:1px solid #cdd4cf; margin-left:12px }
+.status { margin-left:auto; font-size:13px; color:var(--green) }
+.status:before { content:""; display:inline-block; width:7px; height:7px; margin:0 7px 2px; background:#139376; border-radius:50% }
+main { display:grid; min-height:calc(100vh - 64px); grid-template-columns:minmax(0,1fr) clamp(360px,30vw,450px) }
+.canvas { background-color:#edf0ee; background-image:radial-gradient(#d6dcd7 .85px,transparent .95px); background-size:15px 15px; padding:18px 6% 32px; min-width:0 }
+.canvas>* { max-width:960px; margin:auto }
+.bar { margin-bottom:14px }
+.bar button,.heading button { background:transparent; padding:5px 0; font-size:13px; border:0 }
+.paper { background:#fffaf0; border-radius:10px; box-shadow:0 7px 23px #28382f10,0 1px 3px #28382f29; overflow:hidden }
+.cover { padding:6% 7%; background:#f3ebd7 url('/landscape.svg') center / cover; aspect-ratio:3.2; display:flex; flex-direction:column; justify-content:center }
+small,kbd { font:12px/1.5 "SFMono-Regular",Consolas,monospace; letter-spacing:1px }
+.cover small { font-weight:bold; letter-spacing:2px }
+h1 { font:700 clamp(38px,4vw,63px)/1.4 var(--serif); letter-spacing:.08em; margin:8px 0 }
+.cover p { letter-spacing:.05em; font:16px var(--serif) }
+.entries { padding:30px 7% 12px }
+.index { margin-bottom:17px }
+.index b { font-size:16px }
+.entries small,.entries p { color:#686b5e }
+article { position:relative; box-shadow:0 -1px #dbd9c9; padding:22px 0 28px; min-height:140px }
+article h2 { font:700 clamp(19px,1.7vw,26px)/1.5 var(--serif); margin:5px 0 }
+article button { position:absolute; top:24px; right:0; padding:9px 17px; border-radius:30px; color:#fff; background:#24483e; border:0; white-space:nowrap }
+article button:after { content:"↗"; margin-left:10px }
+article button:hover:enabled { background:#0a644f }
+article button[aria-pressed=true] { outline:2px solid #009778; outline-offset:4px; box-shadow:0 0 0 5px #d7f8e7 }
+article button:focus-visible { box-shadow:0 0 0 9px #ffbf7d }
+.hint { text-align:center; padding-top:20px; font-size:13px; color:#52635b }
+kbd { padding:2px 5px; background:white; border:1px solid #c7d0cb; border-radius:4px }
+aside { padding:26px clamp(21px,2.1vw,35px); border-left:1px solid var(--line); min-width:0 }
+.heading { margin-bottom:22px }
+.heading h2 { font-size:20px }
+.field { margin-bottom:20px }
+#target { margin-top:8px; padding:11px 12px; background:#e8f5f0; color:#075442; font-weight:600; border-radius:6px; overflow-wrap:anywhere }
+#target:before { content:"◎"; margin-right:8px }
+label { font-weight:600 }
+textarea { display:block; margin:8px 0 10px; width:100%; resize:vertical; min-height:80px; padding:11px 13px; font-size:15px }
+.examples { flex-wrap:wrap }
+.examples button { padding:4px 9px; font-size:13px; color:#465651 }
+.actions { margin:20px 0 12px }
+.actions button { flex:1; padding-inline:4px }
+.primary,#copy:enabled { background:var(--green); color:white; border-color:var(--green) }
+.primary:hover:enabled,#copy:hover:enabled { background:#034f40 }
+#compare { user-select:none; touch-action:none }
+#compare:active:enabled { background:#ccefe1 }
+#feedback { font-size:13px; color:var(--green); overflow-wrap:anywhere }
+#feedback.error { color:#ac3619 }
+.review { border-top:1px solid var(--line); padding-top:18px; margin-top:18px }
+#diff { font-size:16px; margin-top:8px; font-weight:600; color:var(--green); overflow-wrap:anywhere }
+#scope { font-size:13px; color:var(--muted); margin-top:3px }
+ul { list-style:none; padding:0; color:#45534c; margin:12px 0 18px; font-size:13px }
+li { padding:3px 0 }
+li:before { content:"✓"; color:var(--green); font-weight:bold; margin-right:8px }
+summary { cursor:pointer; margin-bottom:10px; color:var(--green) }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f6f5; padding:12px; font-size:13px; line-height:1.7; font-family:inherit; margin-bottom:12px }
+#copy { width:100%; padding-block:11px }
+.note { margin-top:10px; font-size:12px; color:var(--muted); text-align:center }
+@media (min-width:960px) {
+  article button { top:calc(24px + var(--delta,0px)) }
+}
+@media (max-width:1199px) {
+  .canvas { padding-inline:4% }
+  .entries { padding-inline:5% }
+  .cover { padding:5%; background-size:100% 100% }
+}
+@media (max-width:959px) {
+  main { display:block }
+  .canvas,aside { padding:18px 5% }
+  aside { border:0 }
+  .heading { margin-bottom:12px }
+  .hint { font-size:12px; padding-top:13px }
+}
+@media (max-width:620px) {
+  header { height:52px; padding:0 5% }
+  .brand { font-size:19px; gap:6px }
+  .path { margin:0; padding-left:10px; font-size:13px }
+  .cover { aspect-ratio:2.5; background-size:cover; background-position:60% }
+  h1 { font-size:28px; margin:3px 0 }
+  .cover small,.entries small { font-size:10px }
+  .cover p,article p { display:none }
+  .entries { padding:15px 6% 0 }
+  .index { margin-bottom:10px }
+  article { padding:18px 0; min-height:96px }
+  article h2 { font-size:16px; max-width:55%; margin:4px 0 0 }
+  article button { font-size:12px; padding:8px 9px; max-width:42%; white-space:normal; overflow-wrap:anywhere }
+  article button:after { display:none }
+}
