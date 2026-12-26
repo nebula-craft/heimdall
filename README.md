@@ -2,13 +2,19 @@
 
 **指给 AI 看，说出怎么改，由你决定改到哪里。**
 
+## 队友测试入口
+
+**[开始 M01 测试｜安装、操作、通过标准和结果模板](docs/team-manual-test.md)**
+
+本轮验证 Chrome 扩展能否在两个同名按钮里选对一个，并只预览它的改动。触控板和键盘 F8 就能测，配有可映射侧键的鼠标可加测 20 次。请按指南启动本地网页，离线 HTML 仅供体验，无法验证扩展。
+
 ## 开发入口 · 鼠标优先
 
 **离线体验**　打开 [Heimdall-demo.html](dist/Heimdall-demo.html)，点击 GitHub 右上方的「Download raw file」，下载后用浏览器打开，无需安装依赖。
 
-当前已能在本机运行**文字交互原型**。点击示例博客的任一「阅读全文」，或悬停按 F8，预览改口后的间距或新文案，按住看原样，确认后复制草稿。Chrome M01 扩展已提供本地目标命中代码，浏览器实测、真实侧键、语音和宿主写入仍待联调。
+当前已能在本机运行**文字交互原型**。点击示例博客的任一「阅读全文」，或悬停按 F8，预览改口后的间距或新文案，按住看原样，确认后复制草稿。自动化测试覆盖了模拟扩展注入与按键，实际加载扩展和实体侧键仍待人工验证。语音和宿主写入尚未接入。
 
-[软件开工手册与十日任务](docs/software-start.md) · [队友人工测试](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
+[软件开工手册与十日任务](docs/software-start.md) · [验收记录](docs/software-checks.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
 使用 Node.js 24，在仓库根目录运行以下命令，随后打开 [本地演示](http://127.0.0.1:4173/)。
 
