@@ -6,9 +6,9 @@
 
 **离线体验**　打开 [Heimdall-demo.html](dist/Heimdall-demo.html)，点击 GitHub 右上方的「Download raw file」，下载后用浏览器打开，无需安装依赖。
 
-当前已能在本机运行**文字交互原型**。点击示例博客的任一「阅读全文」，或悬停按 F8，预览改口后的间距或新文案，按住看原样，确认后复制草稿。真实侧键、语音、扩展和宿主写入仍待联调。
+当前已能在本机运行**文字交互原型**。点击示例博客的任一「阅读全文」，或悬停按 F8，预览改口后的间距或新文案，按住看原样，确认后复制草稿。Chrome M01 扩展已提供本地目标命中代码，浏览器实测、真实侧键、语音和宿主写入仍待联调。
 
-[软件开工手册与十日任务](docs/software-start.md) · [验收记录](docs/software-checks.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
+[软件开工手册与十日任务](docs/software-start.md) · [队友人工测试](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
 使用 Node.js 24，在仓库根目录运行以下命令，随后打开 [本地演示](http://127.0.0.1:4173/)。
 

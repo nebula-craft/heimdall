@@ -1,0 +1,16 @@
+.__heimdall_m01_target { outline: 3px solid #a23ce5 !important; outline-offset: 5px !important; }
+#__heimdall_m01_status {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2147483647;
+  max-width: min(440px, calc(100vw - 28px));
+  padding: 10px 14px;
+  border: 1px solid #b9a2ce;
+  border-radius: 9px;
+  color: #261c31;
+  background: #fffaff;
+  box-shadow: 0 5px 22px #24112b35;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  pointer-events: none;
+}

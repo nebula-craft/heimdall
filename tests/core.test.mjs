@@ -2,6 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { plan, parse } from '../dist/packages/core/change.js'
+import {
+  approveOperation,
+  createOperation,
+  editOperation,
+  markOperationCopied,
+  previewOperation,
+} from '../dist/packages/core/operation.js'
 
 const cases = JSON.parse(readFileSync(new URL('../docs/acceptance-cases.json', import.meta.url)))
 const first = { id: 'post-01.read', name: '文章 01', top: 24, label: '阅读全文' }
@@ -28,4 +35,25 @@ test('位移边界取实际起点，未知范围和含糊输入拒绝预览', ()
   for (const input of ['', '上移17', '下移33', '不要下移16', '所有按钮下移16', '下移12或16', '下移12，手机也动', '文案改成“阅读全文”', '下移12。引入第三方 UI 框架', '改成“”']) {
     assert.throws(() => plan(first, input), Error, input)
   }
+})
+
+test('统一操作模型递增修订并拒绝过期页面预览', () => {
+  const operation = createOperation('op-1', first, '下移 16px', 3)
+  assert.deepEqual([operation.id, operation.revision, operation.phase], ['op-1', 0, 'working'])
+
+  const previewed = previewOperation(operation, 3)
+  assert.equal(previewed.phase, 'previewed')
+  assert.match(previewed.plan.draft, /post-01\.read/)
+  assert.throws(() => approveOperation(previewed, 4), /页面已变化/)
+
+  const edited = editOperation(previewed, { instruction: '下移 12px', pageRevision: 3 })
+  assert.equal(edited.revision, 1)
+  assert.equal(edited.phase, 'working')
+  assert.equal(edited.plan, undefined)
+  assert.throws(() => markOperationCopied(edited, 3), /确认当前预览/)
+
+  const current = previewOperation(edited, 3)
+  const approved = approveOperation(current, 3)
+  const copied = markOperationCopied(approved, 3)
+  assert.deepEqual([approved.phase, copied.phase], ['approved', 'copied'])
 })

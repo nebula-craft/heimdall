@@ -84,6 +84,40 @@ test('本地博客交互回归', async t => {
     assert.match(await page.textContent('#feedback'), /唯一/)
   })
 
+  await t.test('扩展命中进入统一操作并只预览 post-02，失效事件清除预览', async () => {
+    await load(1440)
+    await page.addStyleTag({ url: 'http://127.0.0.1:' + server.address().port + '/packages/extension/content.css' })
+    await page.addScriptTag({ url: 'http://127.0.0.1:' + server.address().port + '/packages/extension/content.js' })
+    await nodes.last().locator('span').hover()
+    await page.keyboard.down('F8')
+    assert.deepEqual(await nodes.evaluateAll(items => items.map(b => b.getAttribute('aria-pressed'))), ['false', 'true'])
+    assert.match(await page.textContent('#target'), /文章 02/)
+    await nodes.first().hover()
+    await page.keyboard.up('F8')
+    await page.click('#preview')
+    assert.deepEqual(await distances(), [24, 40])
+    assert.match(await page.textContent('#draft'), /post-02\.read/)
+
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('heimdall:m01-target', { detail: 'missing.instance' })))
+    assert.deepEqual(await distances(), [24, 24])
+    assert.ok(await copy.isDisabled())
+    assert.match(await page.textContent('#feedback'), /重新选择/)
+  })
+
+  await t.test('扩展命中重复实例时清空当前选择，不采用传入的页面数据', async () => {
+    await load(1440)
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('heimdall:m01-target', { detail: 'post-02.read' })))
+    await page.click('#preview')
+    assert.deepEqual(await distances(), [24, 40])
+    await nodes.first().evaluate(node => node.dataset.instance = 'post-02.read')
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('heimdall:m01-target', {
+      detail: 'post-02.read',
+    })))
+    assert.deepEqual(await distances(), [24, 24])
+    assert.ok(await copy.isDisabled())
+    assert.match(await page.textContent('#feedback'), /重复/)
+  })
+
   await t.test('改写指令和进入窄屏均撤销旧的桌面预览', async () => {
     await load(1440)
     await page.click('#preview')

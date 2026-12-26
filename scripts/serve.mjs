@@ -9,6 +9,9 @@ const routes = new Map([
   ['/landscape.svg', ['demo/blog/landscape.svg', 'image/svg+xml']],
   ['/demo/blog/app.js', ['dist/demo/blog/app.js', 'text/javascript']],
   ['/packages/core/change.js', ['dist/packages/core/change.js', 'text/javascript']],
+  ['/packages/core/operation.js', ['dist/packages/core/operation.js', 'text/javascript']],
+  ['/packages/extension/content.js', ['packages/extension/content.js', 'text/javascript']],
+  ['/packages/extension/content.css', ['packages/extension/content.css', 'text/css']],
 ])
 
 export function serve(port) {
