@@ -4,9 +4,9 @@
 
 > 下移十二……不对，十六像素。手机上别动。
 
-![55 秒中文演示。指向文章 02，按住 F8 后移开，松开转写，核对 24 到 40 像素的变化，撤销再改文案并复制。](assets/Heimdall-checkpoint-2.webp)
+[下载 55 秒高清 MP4](https://github.com/nebula-craft/heimdall/releases/download/checkpoint-2/Heimdall-checkpoint-2.mp4) · [下载单文件演示](https://github.com/nebula-craft/heimdall/releases/download/checkpoint-2/Heimdall-demo.html) · [启动本机语音版](../workers/audio/README.md)
 
-[下载 55 秒高清 MP4](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/docs/assets/Heimdall-checkpoint-2.mp4) · [下载单文件演示](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [启动本机语音版](../workers/audio/README.md)
+![55 秒中文演示。指向文章 02，按住 F8 后移开，松开转写，核对 24 到 40 像素的变化，撤销再改文案并复制。](assets/Heimdall-checkpoint-2.webp)
 
 ## 看这三处
 
