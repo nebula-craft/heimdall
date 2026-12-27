@@ -2,13 +2,14 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 const root = new URL('../', import.meta.url)
 const read = path => readFile(new URL(path, root), 'utf8')
-const [html, css, svg, app, core, operation] = await Promise.all([
+const [html, css, svg, app, core, operation, voice] = await Promise.all([
   read('demo/blog/index.html'),
   read('demo/blog/style.css'),
   read('demo/blog/landscape.svg'),
   read('dist/demo/blog/app.js'),
   read('dist/packages/core/change.js'),
   read('dist/packages/core/operation.js'),
+  read('dist/packages/audio/voice.js'),
 ])
 
 function replaceOnce(source, marker, replacement) {
@@ -27,6 +28,8 @@ const operationSource = replaceOnce(operation, "'./change.js'", `'${coreUrl}'`)
 const operationUrl = dataUrl('text/javascript', operationSource)
 let script = replaceOnce(app, "'../../packages/core/change.js'", `'${coreUrl}'`)
 script = replaceOnce(script, "'../../packages/core/operation.js'", `'${operationUrl}'`)
+
+script = replaceOnce(script, "'../../packages/audio/voice.js'", `'${dataUrl('text/javascript', voice)}'`)
 
 if (/<\/script/i.test(script) || /<\/style/i.test(style)) {
   throw new Error('The demo contains a closing tag inside an asset that must be inlined.')

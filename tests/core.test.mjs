@@ -57,3 +57,16 @@ test('统一操作模型递增修订并拒绝过期页面预览', () => {
   const copied = markOperationCopied(approved, 3)
   assert.deepEqual([approved.phase, copied.phase], ['approved', 'copied'])
 })
+
+test('中文转写只转换完整位移数词，不丢改口和范围，也不改引号内文案', () => {
+  const p = plan(first, '下移十二不对十六像素手机上别动')
+  assert.deepEqual(p.change, { kind: 'offset', delta: 16, withdrawn: 12 })
+  assert.match(p.draft, /24 → 40 px/)
+  assert.doesNotMatch(p.draft, /十二|12/)
+  assert.deepEqual(parse('把这个往上移十像素'), { kind: 'offset', delta: -10 })
+  assert.equal(parse('下移二十一').delta, 21)
+  assert.equal(parse('改成“十六”').value, '十六')
+  for (const input of ['下移一六', '下移十6', '下移二十十', '别下移十六', '下移十二十六像素', '下移十六手机也动', '全部下移十六']) {
+    assert.throws(() => plan(first, input), Error, input)
+  }
+})

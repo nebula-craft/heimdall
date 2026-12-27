@@ -1,3 +1,4 @@
+import { voice } from './voice.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -8,6 +9,8 @@ const routes = new Map([
   ['/style.css', ['demo/blog/style.css', 'text/css']],
   ['/landscape.svg', ['demo/blog/landscape.svg', 'image/svg+xml']],
   ['/demo/blog/app.js', ['dist/demo/blog/app.js', 'text/javascript']],
+  ['/packages/audio/voice.js', ['dist/packages/audio/voice.js', 'text/javascript']],
+  ['/packages/audio/capture-worklet.js', ['packages/audio/capture-worklet.js', 'text/javascript']],
   ['/packages/core/change.js', ['dist/packages/core/change.js', 'text/javascript']],
   ['/packages/core/operation.js', ['dist/packages/core/operation.js', 'text/javascript']],
   ['/packages/extension/content.js', ['packages/extension/content.js', 'text/javascript']],
@@ -16,6 +19,9 @@ const routes = new Map([
 
 export function serve(port) {
   return createServer(async (req, res) => {
+    const hosts = ['127.0.0.1', 'localhost'].map(name => name + (req.socket.localPort === 80 ? '' : ':' + req.socket.localPort))
+    if (!hosts.includes(req.headers.host)) return res.writeHead(403).end()
+    if (req.url === '/api/voice') return voice(req, res)
     const file = routes.get(req.url)
     if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
     try {
@@ -23,7 +29,8 @@ export function serve(port) {
       res.writeHead(200, {
         'Content-Type': file[1] + '; charset=utf-8',
         'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'",
+        'Permissions-Policy': 'microphone=(self), camera=()',
+        'Content-Security-Policy': "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'",
       }).end(content)
     } catch {
       res.writeHead(500).end('Missing demo asset. Run npm run build.')

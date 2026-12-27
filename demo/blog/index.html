@@ -50,9 +50,15 @@
         <b>选中对象</b>
         <div id="target"></div>
       </div>
-      <label for="instruction">修改指令</label>
+      <div class="instruction-heading">
+        <label for="instruction">修改指令</label>
+        <button id="voice" aria-pressed="false" hidden>启用麦克风</button>
+      </div>
+      <p id="voice-status" role="status" hidden></p>
+      <meter id="level" aria-label="麦克风电平" min="0" max="1" value="0" hidden></meter>
       <textarea id="instruction" rows="3" maxlength="180" spellcheck="false" placeholder="例如，下移 16 像素">把这个往下移 12……不对，16 像素。手机上别动。</textarea>
       <div class="examples">
+        <button id="sample">试用改口</button>
         <button id="move">下移 16 px</button>
         <button id="rename">改为“继续阅读”</button>
       </div>

@@ -1,3 +1,4 @@
+import { VoiceInput } from '../../packages/audio/voice.js'
 import { protections, type Target } from '../../packages/core/change.js'
 import {
   approveOperation,
@@ -21,6 +22,7 @@ const undo = button('undo')
 const receipt = get('receipt')
 const idle = receipt.textContent
 const feedback = get('feedback')
+const voice = new VoiceInput(button('voice'), get('voice-status'), get<HTMLMeterElement>('level'))
 let selection: { node: HTMLButtonElement; text: HTMLElement; target: Target } | undefined
 let operation: Operation | undefined
 let pageRevision = 0
@@ -35,8 +37,11 @@ for (const protection of protections) {
 function resetPreview(invalidateOperation = true) {
   const preview = operation?.plan
   if (selection && preview) {
-    if (preview.change.kind === 'offset') selection.node.style.removeProperty('--delta')
-    else if (selection.text.textContent === preview.change.value) selection.text.textContent = selection.target.label
+    if (preview.change.kind === 'offset') {
+      // Clones may inherit our temporary inline style during a page redraw.
+      selection.node.style.removeProperty('--heimdall-preview-delta')
+      buttons().forEach(node => node.style.removeProperty('--heimdall-preview-delta'))
+    } else if (selection.text.textContent === preview.change.value) selection.text.textContent = selection.target.label
   }
   if (invalidateOperation && operation) {
     operation = editOperation(operation, { instruction: operation.instruction, pageRevision })
@@ -57,27 +62,28 @@ function error(message: string) {
 }
 
 function clearTarget(message: string, pageChanged = false) {
+  interrupt()
   resetPreview(false)
   if (pageChanged) pageRevision += 1
   operation = undefined
   selection = undefined
   buttons().forEach(b => b.setAttribute('aria-pressed', 'false'))
-  get('target').textContent = '请重新选择按钮'
+  get('target').dataset.empty = ''
+  get('target').textContent = pageChanged ? '原目标已失效' : '尚未选中按钮'
   error(message)
 }
 
 function select(node?: HTMLButtonElement) {
-  resetPreview(false)
-  operation = undefined
-  selection = undefined
-  buttons().forEach(b => b.setAttribute('aria-pressed', 'false'))
-  get('target').textContent = '请重新选择按钮'
   const id = node?.dataset.instance
   const text = node?.querySelector('span')
   if (!node || !id || !text || !node.isConnected || buttons().filter(b => b.dataset.instance === id).length !== 1) {
-    error('未找到唯一的文章按钮，请重新指向。')
+    clearTarget('请指向唯一的「阅读全文」按钮后再按 F8。')
     return
   }
+  cancelPress()
+  resetPreview(false)
+  buttons().forEach(b => b.setAttribute('aria-pressed', 'false'))
+  delete get('target').dataset.empty
   const name = '文章 ' + id.split('.')[0].slice(-2)
   const top = Math.round(node.getBoundingClientRect().top - node.closest('article')!.getBoundingClientRect().top)
   selection = { node, text, target: { id, name, label: text.textContent!, top } }
@@ -87,13 +93,15 @@ function select(node?: HTMLButtonElement) {
 }
 
 function valid() {
-  if (selection) {
-    const { node, text, target } = selection
-    const matches = buttons().filter(b => b.dataset.instance === target.id)
-    const preview = operation?.plan
-    const label = !comparing && preview?.change.kind === 'label' ? preview.change.value : target.label
-    if (matches.length === 1 && matches[0] === node && node.contains(text) && text.textContent === label) return true
+  if (!selection) {
+    error('请重新选择唯一的文章按钮。')
+    return false
   }
+  const { node, text, target } = selection
+  const matches = buttons().filter(b => b.dataset.instance === target.id)
+  const preview = operation?.plan
+  const label = !comparing && preview?.change.kind === 'label' ? preview.change.value : target.label
+  if (matches.length === 1 && matches[0] === node && node.contains(text) && text.textContent === label) return true
   clearTarget('目标已变化或不唯一，请重新选择。', true)
   return false
 }
@@ -105,11 +113,13 @@ function paint(original: boolean) {
   const { change } = preview
   comparing = original
   copy.disabled = original
-  if (change.kind === 'offset') node.style.setProperty('--delta', (original ? 0 : change.delta) + 'px')
+  if (change.kind === 'offset') node.style.setProperty('--heimdall-preview-delta', (original ? 0 : change.delta) + 'px')
   else text.textContent = original ? target.label : change.value
 }
 
-button('preview').onclick = () => {
+button('preview').onclick = previewChange
+function previewChange() {
+  cancelPress()
   resetPreview(false)
   if (!valid() || !selection) return
   try {
@@ -151,21 +161,30 @@ function titleRangeRight(title: HTMLElement) {
 }
 
 instruction.oninput = () => {
+  cancelPress()
+  voice.edited()
   resetPreview(false)
   if (operation) operation = editOperation(operation, { instruction: instruction.value, pageRevision })
 }
 undo.onclick = () => resetPreview()
 button('reset').onclick = () => {
   instruction.value = initial
+  voice.edited()
   select(buttons()[0])
 }
 function example(value: string) {
+  cancelPress()
+  voice.edited()
   resetPreview(false)
   instruction.value = value
   if (operation) operation = editOperation(operation, { instruction: instruction.value, pageRevision })
   instruction.focus()
 }
-button('move').onclick = () => example(initial)
+button('sample').onclick = () => {
+  example(initial)
+  previewChange()
+}
+button('move').onclick = () => example('下移 16 像素。手机上别动。')
 button('rename').onclick = () => example('按钮文案改成“继续阅读”')
 compare.onpointerdown = e => {
   if (e.button !== 0) return
@@ -213,7 +232,10 @@ document.querySelector('.entries')!.addEventListener('click', e => {
 document.addEventListener('heimdall:m01-target', event => {
   const instanceId = (event as CustomEvent<unknown>).detail
   if (instanceId === null) {
-    clearTarget('扩展已取消目标，请重新选择。')
+    if (!selection) return
+    const { node, target } = selection
+    const changed = !node.isConnected || buttons().filter(b => b.dataset.instance === target.id).length !== 1
+    clearTarget(changed ? '原按钮已变化或标识重复，请重新选择。' : '请移到唯一的按钮上，再按 F8 重新选择。', changed)
     return
   }
   if (typeof instanceId !== 'string') {
@@ -228,8 +250,13 @@ document.addEventListener('heimdall:m01-target', event => {
   select(matches[0])
 })
 
-let pointer: { x: number; y: number } | undefined
-document.addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY } })
+let pointer: { x: number; y: number; node: HTMLButtonElement; id?: string } | undefined
+document.addEventListener('pointermove', e => {
+  if (!e.isTrusted) return
+  const node = (e.target as Element).closest<HTMLButtonElement>('article button[data-instance]')
+  pointer = node && (e.pointerType === 'mouse' || e.pointerType === 'pen')
+    ? { x: e.clientX, y: e.clientY, node, id: node.dataset.instance } : undefined
+})
 function forget() { pointer = undefined }
 const probe = get('probe')
 let pressTimer: number | undefined
@@ -239,27 +266,57 @@ function endPress(message: string) {
   pressTimer = undefined
   probe.textContent = message
 }
+function cancelPress(message = '按键中断，请重新按 F8。') {
+  endPress(message)
+  voice.cancel()
+}
 function interrupt() {
   forget()
-  endPress('按键中断，请重新按 F8。')
+  cancelPress()
 }
 document.documentElement.addEventListener('pointerleave', forget)
+document.addEventListener('pointercancel', forget)
 window.addEventListener('blur', interrupt)
-document.addEventListener('visibilitychange', interrupt)
+window.addEventListener('pagehide', interrupt)
+document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt() })
+let beforeKey: Operation | undefined
+window.addEventListener('keydown', e => {
+  if (e.isTrusted && e.key === 'F8') beforeKey = operation
+}, true)
 document.addEventListener('keydown', e => {
-  if (e.key !== 'F8' || e.isComposing) return
-  e.preventDefault()
-  if (e.repeat || pressTimer !== undefined) return
-  const hit = pointer && document.elementFromPoint(pointer.x, pointer.y)
-  select(hit?.closest<HTMLButtonElement>('article button[data-instance]') ?? undefined)
-  probe.textContent = 'F8 已按下 · 仅检测按键，未录音'
-  pressTimer = window.setTimeout(() => endPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
+  if (!e.isTrusted || e.isComposing) return
+  if (e.key === 'Escape') return cancelPress('已取消本次输入。')
+  if (e.key !== 'F8' || e.repeat || pressTimer !== undefined || document.hidden || !document.hasFocus()) return
+  // The extension publishes its validated target synchronously during capture.
+  if (e.defaultPrevented && operation && beforeKey === operation) return
+  if (!e.defaultPrevented) {
+    e.preventDefault()
+    const hit = pointer && document.elementFromPoint(pointer.x, pointer.y)
+    const node = hit?.closest<HTMLButtonElement>('article button[data-instance]')
+    select(node && node === pointer?.node && node.dataset.instance === pointer.id && node.matches(':hover')
+      ? node : undefined)
+  }
+  if (!operation || !valid()) {
+    probe.textContent = 'F8 未选中 · 请移动光标到文章按钮上'
+    return
+  }
+  const held = operation
+  probe.textContent = 'F8 已按下 · 目标已锁定，移开光标也不会切换'
+  pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
+  voice.start(text => {
+    if (operation !== held || !valid()) return
+    instruction.value = text
+    previewChange()
+  })
 })
 document.addEventListener('keyup', e => {
-  if (e.key === 'F8') endPress('F8 已松开 · 可重新指向并按 F8')
+  if (!e.isTrusted || e.key !== 'F8' || pressTimer === undefined) return
+  endPress('F8 已松开 · 可重新指向并按 F8')
+  void voice.finish()
 })
 
 function viewport() {
+  cancelPress()
   get('viewport').textContent = desktop.matches ? '桌面预览' : '窄屏预览'
   if (operation?.plan?.change.kind === 'offset' && !desktop.matches) {
     resetPreview()

@@ -5,12 +5,16 @@ This unpacked Manifest V3 extension probes instance selection on the local blog 
 ## Start the probe
 
 1. In the repository root, run `npm run dev` and open `http://127.0.0.1:4173/` in Chrome.
-2. Open `chrome://extensions/`, enable Developer mode, choose **Load unpacked**, and select this `packages/extension` folder.
+2. Open `chrome://extensions/`, enable Developer mode, choose **Load unpacked**, and select this `packages/extension` folder. Chrome 159 may ignore `--load-extension`. When upgrading, reload the extension and refresh the demo tab.
 3. Click the Heimdall extension icon, then **授权并启用页面命中**. The popup closes after it enables the current tab.
-4. Move over either **阅读全文** button and press F8. The selected `data-instance` is outlined and shown in the page status badge.
+4. Move over either **阅读全文** button, wait a second without moving and press F8. Check the purple outline and the selected `data-instance` in the status badge.
 5. Move away and release F8. The same instance should stay selected. Press F8 over the other button to replace the selection.
 6. Open the extension again and choose **停止页面命中** to remove its listeners and indicator.
 
-The extension accepts only the local root page titled `Heimdall · 个人博客预览` with the two expected instance IDs. It injects into the top frame after an explicit action and does not reinject after a page reload. Pointer samples expire after 500 ms. Missing samples, frame hits, duplicate IDs, node replacement, page focus loss, or no F8 release within five seconds clear the extension selection and ask for a new one.
+The extension accepts only the local root page titled `Heimdall · 个人博客预览` with the two expected instance IDs. It injects into the top frame after an explicit action and does not reinject after a page reload.
 
-This is the first M01 implementation pass. Browser behavior, especially returning page focus after the popup closes and receiving F8 keyup from the real mouse mapping, still needs manual validation. The existing demo also has its own F8 behavior. The extension keeps its indicator separate and does not write the app's `aria-pressed` state.
+## Selection in 0.2.0
+
+The [Windows 0.1.0 test](../../docs/m01-windows-test-2026-12-26.md) found that the 500 ms cutoff rejected stationary pointers. A trusted mouse or pen movement now identifies a candidate. At F8 keydown the same node must still match `:hover`, pass the `elementFromPoint` check and have the same unique ID. Leaving the button discards the candidate for the next press. Moving away during a press keeps the locked target. Missing candidates, frame hits, duplicate IDs, node replacement, page focus loss, hiding the page or no F8 release within 30 seconds cancel the selection.
+
+The extension reports the ID or `null` via `heimdall:m01-target` during keydown capture and prevents the default F8 action. The page skips its second hit test and still receives the trusted keydown and keyup. Clicking an article button or resetting the demo removes the extension outline. The extension never writes the app's `aria-pressed` state. Repeat B1 and C in the [manual guide](../../docs/team-manual-test.md) to verify the fix with a physical mouse.

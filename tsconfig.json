@@ -8,5 +8,5 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["packages/core/**/*.ts", "demo/blog/**/*.ts"]
+  "include": ["packages/core/**/*.ts", "packages/audio/**/*.ts", "demo/blog/**/*.ts"]
 }

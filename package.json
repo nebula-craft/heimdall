@@ -1,6 +1,6 @@
 {
   "name": "heimdall",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
@@ -9,7 +9,8 @@
     "dev": "npm run build && node scripts/serve.mjs",
     "share": "npm run build && node scripts/share.mjs",
     "test": "npm run build && node --test tests/core.test.mjs",
-    "test:browser": "npm run build && node --test tests/browser.test.mjs"
+    "test:browser": "npm run build && node --test tests/browser.test.mjs tests/voice.test.mjs",
+    "test:asr": "npm run build && node --test tests/asr.test.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.56.1",

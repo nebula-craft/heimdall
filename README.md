@@ -2,32 +2,30 @@
 
 **指给 AI 看，说出怎么改，由你决定改到哪里。**
 
-## 队友测试入口
+**[看 55 秒演示](docs/checkpoint-2.md) · [下载离线 HTML](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [本机语音版](workers/audio/README.md)**
 
-**[开始 M01 测试｜安装、操作、通过标准和结果模板](docs/team-manual-test.md)**
+用编程助手做网页时，两个按钮都写着「阅读全文」。想改第二个，常常得先解释位置，再强调手机上别动。Heimdall 让你指着按钮按住 F8 或映射好的鼠标侧键，说「下移十二，不对，十六像素，手机上别动」。松开后，本机中文识别把原话放进可编辑的指令框。页面只预览第二个按钮，距顶部从 24 变为 40 px。你可以按住对比、撤销，或确认复制一份带实例编号和约束的草稿。当前不会写入宿主、发送消息或修改源码。
 
-本轮验证 Chrome 扩展能否在两个同名按钮里选对一个，并只预览它的改动。触控板和键盘 F8 就能测，配有可映射侧键的鼠标可加测 20 次。请按指南启动本地网页，离线 HTML 仅供体验，无法验证扩展。
+首个原型只支持带实例标识的示例博客、有限的垂直位移句式和带引号的按钮文案。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。视频使用合成中文音频，Windows 真人侧键数据来自 0.1.0。
 
-## 开发入口 · 鼠标优先
+## 立刻体验
 
-**离线体验**　打开 [Heimdall-demo.html](dist/Heimdall-demo.html)，点击 GitHub 右上方的「Download raw file」，下载后用浏览器打开，无需安装依赖。
-
-当前已能在本机运行**文字交互原型**。点击示例博客的任一「阅读全文」，或悬停按 F8，预览改口后的间距或新文案，按住看原样，确认后复制草稿。自动化测试覆盖了模拟扩展注入与按键，实际加载扩展和实体侧键仍待人工验证。语音和宿主写入尚未接入。
-
-[软件开工手册与十日任务](docs/software-start.md) · [验收记录](docs/software-checks.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
-
-使用 Node.js 24，在仓库根目录运行以下命令，随后打开 [本地演示](http://127.0.0.1:4173/)。
+- **免安装**　下载[单文件演示](dist/Heimdall-demo.html)，用 Chrome 打开。选文章 02，再点「试用改口」。离线版使用文字，窄屏可试文案。剪贴板不可用时，展开草稿全文手动复制。
+- **本机开发**　准备 Node.js 24 或更高版本和 Chrome，在仓库根目录运行以下命令，打开[本地演示](http://127.0.0.1:4173/)。
 
 ```sh
 npm ci --ignore-scripts
 npm run dev
 ```
 
-运行 `npm test` 验证文字规则，运行 `npm run test:browser` 用本机 Chrome 验证页面交互。
+- **使用语音**　按[语音说明](workers/audio/README.md)一次性安装 Python 环境和模型。点击「启用麦克风」授权，指向按钮，按住 F8，看到「正在收音」再说话。松开核对原话与修改范围。没有模型时可单测音量，无法转写。Mac 若触发播放键请用 Fn + F8。
+- **复现验证**　`npm test` 验证规则，`npm run test:browser` 在隔离 Chrome 中跑交互和模拟设备测试。备好[合成样本](workers/audio/README.md)后，`npm run test:asr` 验证真实识别器。运行 `npm run share` 重新生成可发送 HTML。
 
-## 发送网页演示
+## 队友测试入口
 
-运行 `npm run share` 生成 `dist/Heimdall-demo.html`。把这个 HTML 文件作为附件发给合作者。对方下载后用 Chrome 等浏览器打开即可离线体验，无需安装依赖或启动服务。如果浏览器限制剪贴板权限，可在网页的「查看草稿全文」里手动复制。
+**[新版最短复测步骤](docs/team-manual-test.md)** · [Windows 原始记录](docs/m01-windows-test-2026-12-26.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
+
+[软件开工手册与十日任务](docs/software-start.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
 ## 早期插件方案与长期目标
 

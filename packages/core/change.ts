@@ -7,6 +7,17 @@ export type Plan = { target: Target; change: Change; scope: string; diff: string
 
 export const protections = ['仅此按钮，其他卡片不变', '保留原点击行为', '背景保持米白，音乐播放器继续暂缓', '禁止新增第三方 UI 框架']
 
+// Only normalize complete spoken numbers in the offset grammar. Leave quoted labels untouched.
+function normalizeNumbers(sentence: string) {
+  const digits = '零一二三四五六七八九'
+  return sentence.replace(/[0-9零一二三四五六七八九十]+/g, value => {
+    if (/^[一二三四五六七八九]$/.test(value)) return String(digits.indexOf(value))
+    const tens = /^([二三四五六七八九]?)十([一二三四五六七八九]?)$/.exec(value)
+    if (!tens) return value
+    return String(10 * (tens[1] ? digits.indexOf(tens[1]) : 1) + digits.indexOf(tens[2]))
+  })
+}
+
 // Deliberately small grammar. Never extract a bare number from an unknown sentence.
 export function parse(input: string): Change {
   const sentence = input.trim()
@@ -18,7 +29,7 @@ export function parse(input: string): Change {
     }
     return { kind: 'label', value }
   }
-  const move = /^(?:把)?(?:这个)?(?:按钮)?(?:往|向)?([上下])移(?:动)?(\d{1,3})(?:像素|px)?(?:[，,。…\.]*不对[，,。…\.]*(?:改成|改为)?(\d{1,3})(?:像素|px)?)?[，,。]?(?:(?:手机上|手机端|移动端)(?:别动|不变|保持不变))?[。！]?$/i.exec(sentence.replace(/[ \t]/g, ''))
+  const move = /^(?:把)?(?:这个)?(?:按钮)?(?:往|向)?([上下])移(?:动)?(\d{1,3})(?:像素|px)?(?:[，,。…\.]*不对[，,。…\.]*(?:改成|改为)?(\d{1,3})(?:像素|px)?)?[，,。]?(?:(?:手机上|手机端|移动端)(?:别动|不变|保持不变))?[。！]?$/i.exec(normalizeNumbers(sentence.replace(/[ \t]/g, '')))
   if (!move) throw new Error('请一次只改一项。试试「下移 16 像素」或「文案改成“继续阅读”」。')
   const sign = move[1] === '下' ? 1 : -1
   const delta = sign * Number(move[3] ?? move[2])
