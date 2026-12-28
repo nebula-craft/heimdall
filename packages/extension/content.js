@@ -7,6 +7,7 @@
   const TARGET_EVENT = 'heimdall:m01-target'
   const EXPECTED_INSTANCES = ['post-01.read', 'post-02.read']
   const MAX_KEY_HOLD_MS = 30_000
+  const TRIGGER_KEYS = new Set(['F8', 'F13'])
 
   const globals = globalThis
   if (globals[GLOBAL_KEY]) return
@@ -37,6 +38,7 @@
   let selected
   let selectedId
   let selectedHadProbeClass = false
+  let holdKey
 
   function announce(message) {
     status.textContent = message
@@ -49,6 +51,7 @@
   function clearSelection() {
     clearTimeout(holdTimer)
     holdTimer = undefined
+    holdKey = undefined
     if (selected && !selectedHadProbeClass) {
       selected.classList.remove(TARGET_CLASS)
       // A replacement or duplicate made with cloneNode(true) can inherit the outline.
@@ -93,7 +96,7 @@
   }
 
   function onKeyDown(event) {
-    if (!event.isTrusted || event.key !== 'F8' || event.isComposing) return
+    if (!event.isTrusted || !TRIGGER_KEYS.has(event.key) || event.isComposing) return
     // The page uses defaultPrevented to skip its own hit test and still handle the trusted key.
     event.preventDefault()
     if (event.repeat || holdTimer !== undefined) return
@@ -119,6 +122,7 @@
     clearSelection()
     selected = node
     selectedId = id
+    holdKey = event.key
     selectedHadProbeClass = selected.classList.contains(TARGET_CLASS)
     selected.classList.add(TARGET_CLASS)
     holdTimer = setTimeout(() => {
@@ -126,15 +130,15 @@
     }, MAX_KEY_HOLD_MS)
     reportTarget(id)
     const label = node.textContent?.trim().replace(/\s+/g, ' ').slice(0, 100) || '无文字标签'
-    announce(`已定位 ${id} · ${label}。目标已固定，F8 松开后可移动指针。`)
+    announce(`已定位 ${id} · ${label}。目标已固定，${holdKey} 松开后可移动指针。`)
   }
 
   function onKeyUp(event) {
-    if (!event.isTrusted || event.key !== 'F8' || holdTimer === undefined) return
+    if (!event.isTrusted || event.key !== holdKey || holdTimer === undefined) return
     clearTimeout(holdTimer)
     holdTimer = undefined
     if (validInstance(selected, selectedId)) {
-      announce(`F8 已松开 · 当前目标 ${selectedId} 保持固定。按 F8 可重新选择。`)
+      announce(`${event.key} 已松开 · 当前目标 ${selectedId} 保持固定。按 F8 或 F13 可重新选择。`)
     } else {
       resetForReselect('页面目标已变化或标识重复，请重新选择。')
     }

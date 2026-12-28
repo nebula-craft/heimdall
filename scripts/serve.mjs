@@ -1,4 +1,4 @@
-import { voice } from './voice.mjs'
+import { createVoiceService } from './voice.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -18,10 +18,11 @@ const routes = new Map([
 ])
 
 export function serve(port) {
-  return createServer(async (req, res) => {
+  const recognition = createVoiceService()
+  const server = createServer(async (req, res) => {
     const hosts = ['127.0.0.1', 'localhost'].map(name => name + (req.socket.localPort === 80 ? '' : ':' + req.socket.localPort))
     if (!hosts.includes(req.headers.host)) return res.writeHead(403).end()
-    if (req.url === '/api/voice') return voice(req, res)
+    if (req.url === '/api/voice') return recognition.handle(req, res)
     const file = routes.get(req.url)
     if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
     try {
@@ -35,7 +36,9 @@ export function serve(port) {
     } catch {
       res.writeHead(500).end('Missing demo asset. Run npm run build.')
     }
-  }).listen(port, '127.0.0.1')
+  })
+  server.once('close', recognition.close)
+  return server.listen(port, '127.0.0.1')
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

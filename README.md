@@ -4,9 +4,9 @@
 
 **[看 55 秒演示](docs/checkpoint-2.md) · [下载离线 HTML](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [本机语音版](workers/audio/README.md)**
 
-用编程助手做网页时，两个按钮都写着「阅读全文」。想改第二个，常常得先解释位置，再强调手机上别动。Heimdall 让你指着按钮按住 F8 或映射好的鼠标侧键，说「下移十二，不对，十六像素，手机上别动」。松开后，本机中文识别把原话放进可编辑的指令框。页面只预览第二个按钮，距顶部从 24 变为 40 px。你可以按住对比、撤销，或确认复制一份带实例编号和约束的草稿。当前不会写入宿主、发送消息或修改源码。
+用编程助手做网页时，两个按钮都写着「阅读全文」。想改第二个，常常得先解释位置，再强调手机上别动。Heimdall 让你指着按钮按住 F8、F13 或映射好的鼠标侧键，说「下移十二，不对，十六像素，手机上别动」。松开后，本机中文识别把原话放进可编辑的指令框。页面只预览第二个按钮，距顶部从 24 变为 40 px。你可以按住对比、撤销，或确认复制一份带实例编号和约束的草稿。当前不会写入宿主、发送消息或修改源码。
 
-首个原型只支持带实例标识的示例博客、有限的垂直位移句式和带引号的按钮文案。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。视频使用合成中文音频，Windows 真人侧键数据来自 0.1.0。
+首个原型只支持带实例标识的示例博客、有限的垂直位移句式和带引号的按钮文案。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。视频使用合成中文音频。Windows 0.2.0 真人侧键与麦克风结果见[增量实测](docs/m01-windows-test-2026-12-28.md)。
 
 ## 立刻体验
 
@@ -18,12 +18,12 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-- **使用语音**　按[语音说明](workers/audio/README.md)一次性安装 Python 环境和模型。点击「启用麦克风」授权，指向按钮，按住 F8，看到「正在收音」再说话。松开核对原话与修改范围。没有模型时可单测音量，无法转写。Mac 若触发播放键请用 Fn + F8。
+- **使用语音**　按[语音说明](workers/audio/README.md)一次性安装 Python 环境和模型。点击「启用麦克风」授权并等待本机模型准备完成，指向按钮，按住 F8 或 F13，看到「正在收音」再说话。先想好短句，松开核对原话与修改范围。没有模型时可单测音量，无法转写。Mac 若触发播放键请用 Fn + F8。
 - **复现验证**　`npm test` 验证规则，`npm run test:browser` 在隔离 Chrome 中跑交互和模拟设备测试。备好[合成样本](workers/audio/README.md)后，`npm run test:asr` 验证真实识别器。运行 `npm run share` 重新生成可发送 HTML。
 
 ## 队友测试入口
 
-**[新版最短复测步骤](docs/team-manual-test.md)** · [Windows 原始记录](docs/m01-windows-test-2026-12-26.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
+**[新版最短复测步骤](docs/team-manual-test.md)** · [Windows 0.2.0 原始记录](docs/m01-windows-test-2026-12-28.md) · [常驻识别器与 Pico H 增量指南](docs/recognition-and-hardware-followup.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
 
 [软件开工手册与十日任务](docs/software-start.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 

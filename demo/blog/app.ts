@@ -27,6 +27,7 @@ let selection: { node: HTMLButtonElement; text: HTMLElement; target: Target } | 
 let operation: Operation | undefined
 let pageRevision = 0
 let comparing = false
+const triggerKeys = new Set(['F8', 'F13'])
 
 for (const protection of protections) {
   const li = document.createElement('li')
@@ -260,10 +261,15 @@ document.addEventListener('pointermove', e => {
 function forget() { pointer = undefined }
 const probe = get('probe')
 let pressTimer: number | undefined
+let pressCountdown: number | undefined
+let pressedKey: string | undefined
 function endPress(message: string) {
   if (pressTimer === undefined) return
   window.clearTimeout(pressTimer)
+  window.clearInterval(pressCountdown)
   pressTimer = undefined
+  pressCountdown = undefined
+  pressedKey = undefined
   probe.textContent = message
 }
 function cancelPress(message = '按键中断，请重新按 F8。') {
@@ -281,12 +287,12 @@ window.addEventListener('pagehide', interrupt)
 document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt() })
 let beforeKey: Operation | undefined
 window.addEventListener('keydown', e => {
-  if (e.isTrusted && e.key === 'F8') beforeKey = operation
+  if (e.isTrusted && triggerKeys.has(e.key)) beforeKey = operation
 }, true)
 document.addEventListener('keydown', e => {
   if (!e.isTrusted || e.isComposing) return
   if (e.key === 'Escape') return cancelPress('已取消本次输入。')
-  if (e.key !== 'F8' || e.repeat || pressTimer !== undefined || document.hidden || !document.hasFocus()) return
+  if (!triggerKeys.has(e.key) || e.repeat || pressTimer !== undefined || document.hidden || !document.hasFocus()) return
   // The extension publishes its validated target synchronously during capture.
   if (e.defaultPrevented && operation && beforeKey === operation) return
   if (!e.defaultPrevented) {
@@ -301,17 +307,23 @@ document.addEventListener('keydown', e => {
     return
   }
   const held = operation
-  probe.textContent = 'F8 已按下 · 目标已锁定，移开光标也不会切换'
+  const key = pressedKey = e.key
+  const started = performance.now()
+  probe.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 30 秒）`
   pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
+  pressCountdown = window.setInterval(() => {
+    const remaining = Math.max(0, Math.ceil(30 - (performance.now() - started) / 1000))
+    probe.textContent = `${key} 已按下 · 还可说 ${remaining} 秒 · 松开结束`
+  }, 1_000)
   voice.start(text => {
     if (operation !== held || !valid()) return
     instruction.value = text
     previewChange()
-  })
+  }, key)
 })
 document.addEventListener('keyup', e => {
-  if (!e.isTrusted || e.key !== 'F8' || pressTimer === undefined) return
-  endPress('F8 已松开 · 可重新指向并按 F8')
+  if (!e.isTrusted || e.key !== pressedKey || pressTimer === undefined) return
+  endPress(`${e.key} 已松开 · 可重新指向并按 F8 或 F13`)
   void voice.finish()
 })
 

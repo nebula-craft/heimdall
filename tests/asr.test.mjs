@@ -40,7 +40,8 @@ test('合成中文 → 模拟扩展按键 → 真实本地转写 → 单实例�
   await page.addScriptTag({ url: '/packages/extension/content.js' })
   await page.fill('#instruction', '')
   await page.click('#voice')
-  await page.waitForSelector('#voice[aria-pressed=true]', { timeout: 5000 })
+  // Enabling voice now waits for the local model's one-time process initialization.
+  await page.waitForSelector('#voice[aria-pressed=true]', { timeout: 30_000 })
   const buttons = page.locator('article button')
   await buttons.last().hover()
   await page.waitForTimeout(1100)

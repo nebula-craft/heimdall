@@ -37,6 +37,7 @@ export class VoiceInput {
       const stream = await mic()
       stop(stream)
       if (check.signal.aborted) return
+      this.message('权限检查完成 · 正在准备本机识别器…')
       const response = await fetch('/api/voice', { signal: check.signal, redirect: 'error' })
       if (!response.ok) throw new Error()
       const available = (await response.json()).available
@@ -50,14 +51,14 @@ export class VoiceInput {
     } catch (err) {
       if (!check.signal.aborted) this.disable(err instanceof DOMException && err.name === 'NotAllowedError'
         ? '未获麦克风权限，请继续打字或在浏览器中允许后重试。'
-        : '麦克风或本机语音服务不可用，请继续打字。')
+        : '麦克风或本机识别器不可用，请继续打字或重试语音。')
     }
   }
 
   private ready() {
     return this.recognizing
-      ? '指向按钮，按住 F8，看到「正在收音」再说。仅在本机转写，松开后请核对。'
-      : '未安装本地模型。按住 F8 仅测试音量，松开即丢弃，请用文字预览。'
+      ? '指向按钮，按住 F8 或 F13，看到「正在收音」再说。仅在本机转写，松开后请核对。'
+      : '未安装本地模型。按住 F8 或 F13 仅测试音量，松开即丢弃，请用文字预览。'
   }
 
   private disable(message: string) {
@@ -84,7 +85,7 @@ export class VoiceInput {
     this.message(message ?? this.ready())
   }
 
-  start(onText: (text: string) => void) {
+  start(onText: (text: string) => void, triggerKey = 'F8') {
     if (!this.armed) return
     this.cancel()
     this.message('正在打开麦克风…')
@@ -93,7 +94,7 @@ export class VoiceInput {
       () => {
         this.level.value = 0
         this.level.hidden = false
-        this.message(this.recognizing ? '正在收音 · 松开 F8 转写，Esc 取消' : '正在收音 · 仅测音量，不转写')
+        this.message(this.recognizing ? `正在收音 · 松开 ${triggerKey} 转写，Esc 取消` : '正在收音 · 仅测音量，不转写')
       },
       rms => { this.level.value = Math.min(1, rms * 8) },
       () => {
