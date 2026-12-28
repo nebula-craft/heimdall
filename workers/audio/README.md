@@ -27,7 +27,7 @@ dist/asr/venv/bin/python workers/audio/test_transcribe.py -v
 
 Windows 在仓库根目录执行 `dist\asr\venv\Scripts\python.exe workers\audio\test_transcribe.py -v`。需要验证识别时，可把上述合成样本放在相同相对路径下。语音、系统版本与语速可能影响结果。
 
-本机 macOS arm64、Python 3.12.15 测得 4.65 秒合成音频返回「下移十二不对十六像素手机上别动」。一次独立进程从启动到退出约 1.03 秒，含加载模型和解码。该时间没有计入浏览器录音、请求或界面渲染。未用真人麦克风验证，也未在 Windows 真机运行这段识别器。
+本机 macOS arm64、Python 3.12.15 测得 4.65 秒合成音频返回「下移十二不对十六像素手机上别动」。一次独立进程从启动到退出约 1.03 秒，含加载模型和解码。该时间没有计入浏览器录音、请求或界面渲染。截至 12-28 凌晨验证时未用真人麦克风验证，也未在 Windows 真机运行这段识别器。12-28 晚 Windows 11 补测：已在 Python 3.12.10 与 sherpa-onnx 2.0.4 下跑通识别器回归 3/3、`npm run test:asr` 3/3，并完成 1 名测试人的真人麦克风链路（完整转写 2 次中 1 次完全正确、切窗停麦通过，详见 [Windows 0.2.0 复测记录](../../docs/m01-windows-test-2026-12-28.md)）。Mac 端真人麦克风仍未测。
 
 ## 进程与模型
 
