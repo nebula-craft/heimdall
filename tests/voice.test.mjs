@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { json } from 'node:stream/consumers'
 import { once } from 'node:events'
 import { chromium } from 'playwright-core'
 import { serve } from '../scripts/serve.mjs'
@@ -243,6 +244,14 @@ test('按住说话与释放保护', async t => {
     assert.equal(Number(duration), Math.round(posts[0] / 32))
     assert.deepEqual(result, ['7', '是', '是'])
     await page.click('#timing summary')
+    assert.match(await page.textContent('#timing-summary'), /命中 1\/1/)
+    const file = page.waitForEvent('download')
+    await page.click('#export-timing')
+    const report = await json(await (await file).createReadStream())
+    assert.deepEqual(report, { schema: 1, timings: [{
+      key, readyMs: Number(ready), micMs: Number(mic), releaseMs: Number(release), audioMs: Number(duration),
+      generation: 7, exact: true, preview: true, article: '02',
+    }] })
     await page.click('#clear-timing')
     assert.ok(await page.isHidden('#timing'))
     assert.equal(await page.textContent('#timing-data'), '')

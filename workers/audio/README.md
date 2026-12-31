@@ -14,16 +14,18 @@ uv --no-config run --python 3.12 workers/audio/setup_model.py
 
 如果 Hugging Face 下载超时，只重试最后一步，命令末尾加 `--mirror` 使用 hf-mirror.com。两个来源使用相同版本与 SHA-256。安装程序会跳过校验通过的本地文件，在临时目录下载并校验后才替换文件。模型、虚拟环境和下面的合成样本只放在 Git 忽略的 `dist/asr/` 下。运行识别器不会下载文件。
 
-按[项目首页](../../README.md)安装前端依赖后执行 `npm run dev`，在 [本地演示](http://127.0.0.1:4173/) 启用麦克风。模型通常在首次启用麦克风时准备，Windows 的首次加载可能需要数秒。页面会显示准备状态，完成后再开始说话，之后松手识别会复用该进程。若提示未安装模型，重跑最后一步检查文件，并确认正确创建了虚拟环境。重新开启页面上的麦克风再试。
+按[项目首页](../../README.md)安装前端依赖后执行 `npm run dev`，在 [本地演示](http://127.0.0.1:4173/) 启用麦克风。模型通常在首次启用麦克风时准备，Windows 的首次加载可能需要数秒。权限检查音轨马上释放。页面并行准备模型与 Web Audio，保留音频上下文和已加载模块，每次按下单独开麦、创建采集节点并等首帧才提示收音。松开或取消即停轨和断开该节点。关闭语音或离开页面时关闭上下文。若提示未安装模型，重跑最后一步检查文件，并确认正确创建了虚拟环境。重新开启页面上的麦克风再试。
 
 ## 离线回归
 
 测试依次调用进程检查边界和整段合成语音。没有合成样本时会明确跳过识别用例。macOS 可用以下命令生成样本，无需麦克风。
 
 ```sh
-say -v Tingting -r 155 --file-format=WAVE --data-format=LEI16@16000 -o dist/asr/demo.wav '下移十二，不对，十六像素，手机上别动'
+dist/asr/venv/bin/python workers/audio/prepare_samples.py
 dist/asr/venv/bin/python workers/audio/test_transcribe.py -v
 ```
+
+[样本生成脚本](prepare_samples.py)使用系统 Tingting，跳过已有文件并去掉多余 WAV 块。`demo.wav` 是文章位移句，`project.wav` 是“播放器也做了吧，放在右下角”，后者加 500 ms 前导静音模拟等首帧再说。测试使用 16 kHz、单声道、16 位 PCM WAV，不要用真人录音替换。已有识别器和第一句样本时，`npm run check` 会运行完整回归，并在第二句样本存在时追加项目语音测试。
 
 Windows 在仓库根目录执行 `dist\asr\venv\Scripts\python.exe workers\audio\test_transcribe.py -v`。需要验证识别时，可把上述合成样本放在相同相对路径下。语音、系统版本与语速可能影响结果。
 

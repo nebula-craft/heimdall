@@ -49,7 +49,7 @@ export class VoiceInput {
     private toggle: HTMLButtonElement,
     private status: HTMLElement,
     private level: HTMLMeterElement,
-    private events: { onInterrupt?: () => void; onTiming?: (timing: VoiceTiming) => void } = {},
+    private events: { onInterrupt?: () => void; onCancel?: () => void; onTiming?: (timing: VoiceTiming) => void } = {},
   ) {
     if (location.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(location.hostname)) return
     toggle.hidden = false
@@ -101,7 +101,13 @@ export class VoiceInput {
     }
   }
 
+  get enabled() { return this.armed }
+  get busy() { return !!this.active }
+
   private ready() {
+    if (this.recognizing && this.toggle.closest('dialog[open]')) {
+      return '按住 F8 或 F13，看到「正在收音」再说项目要求。无需指向按钮。'
+    }
     return this.recognizing
       ? '指向按钮，按住 F8 或 F13，看到「正在收音」再说。仅在本机转写，松开后请核对。'
       : '未安装本地模型。按住 F8 或 F13 仅测试音量，松开即丢弃，请用文字预览。'
@@ -134,6 +140,7 @@ export class VoiceInput {
     previous.dispose()
     this.level.hidden = true
     this.message(message ?? this.ready())
+    this.events.onCancel?.()
   }
 
   start(onText: (text: string) => void, triggerKey = 'F8', started = performance.now()) {

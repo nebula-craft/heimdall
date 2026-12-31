@@ -13,6 +13,7 @@
     <b class="brand"><svg width="29" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true"><path d="M2 2h5v10h4V5h3v20h-3v-8H7v11H2zM28 2h-5v10h-4V5h-3v20h3v-8h4v11h5z"/></svg>Heimdall</b>
     <span class="path">个人博客</span>
     <span class="status">本地演示</span>
+    <button id="open-project" aria-haspopup="dialog">项目要求</button>
   </header>
   <main>
     <section class="canvas" aria-label="博客预览">
@@ -50,12 +51,14 @@
         <b>选中对象</b>
         <div id="target"></div>
       </div>
-      <div class="instruction-heading">
+      <div class="instruction-heading" id="button-voice">
         <label for="instruction">修改指令</label>
         <button id="voice" aria-pressed="false" hidden>启用麦克风</button>
       </div>
-      <p id="voice-status" role="status" hidden></p>
-      <meter id="level" aria-label="麦克风电平" min="0" max="1" value="0" hidden></meter>
+      <div id="button-audio">
+        <p id="voice-status" role="status" hidden></p>
+        <meter id="level" aria-label="麦克风电平" min="0" max="1" value="0" hidden></meter>
+      </div>
       <textarea id="instruction" rows="3" maxlength="180" spellcheck="false" placeholder="例如，下移 16 像素">把这个往下移 12……不对，16 像素。手机上别动。</textarea>
       <div class="examples">
         <button id="sample">试用改口</button>
@@ -81,12 +84,46 @@
       <p class="note" id="receipt" role="status">仅复制文字，请在编程助手中检查后发送。</p>
       <details id="timing" hidden>
         <summary>本机转写记录 · 最近 <span id="timing-count"></span> 次</summary>
-        <p>仅计回填成功的语音。单位为毫秒，收音计至首帧，包含开麦。回填从松键计时。进程编号变化表示模型重新启动。</p>
+        <p id="timing-summary"></p>
+        <p>仅计文章按钮回填成功的语音。单位为毫秒，收音计至首帧，包含开麦。回填从松键计时。进程编号变化表示模型重新启动。</p>
         <p>命中仅指与示例句「下移十二，不对，十六像素，手机上别动」去标点后相同。预览单独计数。</p>
         <pre id="timing-data" tabindex="0"></pre>
+        <button id="export-timing">导出计时 JSON</button>
         <button id="clear-timing">清空记录</button>
       </details>
     </aside>
   </main>
+  <dialog id="project-dialog" aria-labelledby="project-title">
+    <div class="heading">
+      <h2 id="project-title">项目要求 <span id="project-version"></span></h2>
+      <button id="close-project">返回博客</button>
+    </div>
+    <p>以下是示例博客的本地草稿。项目要求与文章按钮分开，刷新页面会重置。</p>
+    <pre id="project-draft" tabindex="0"></pre>
+    <div class="project-tools">
+      <details>
+        <summary>查看原话与改口</summary>
+        <ol id="project-sources"></ol>
+        <p id="withdrawn"></p>
+      </details>
+      <button id="undo-project" disabled>撤销上一步</button>
+    </div>
+    <div class="instruction-heading" id="project-voice">
+      <label for="followup">补充一句</label>
+    </div>
+    <div id="project-audio"></div>
+    <p id="project-probe"></p>
+    <textarea id="followup" rows="2" maxlength="180" placeholder="例如，播放器也做了吧，放在右下角"></textarea>
+    <div class="examples">
+      <button id="resume-example">试用恢复播放器</button>
+      <button id="conflict-example">试用框架冲突</button>
+    </div>
+    <div class="actions">
+      <button id="review-project">预览补充</button>
+      <button class="primary" id="apply-project" disabled>确认更新本页</button>
+    </div>
+    <p role="status" id="project-status"></p>
+    <button id="copy-project">确认并复制项目草稿</button>
+  </dialog>
 </body>
 </html>

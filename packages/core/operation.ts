@@ -1,3 +1,4 @@
+import type { Brief } from './brief.js'
 import { plan, type Plan, type Target } from './change.js'
 
 export type OperationPhase = 'working' | 'previewed' | 'approved' | 'copied'
@@ -44,10 +45,10 @@ function requireCurrentPage(operation: Operation, pageRevision: number) {
   if (operation.pageRevision !== pageRevision) throw new Error('页面已变化，请重新选择目标。')
 }
 
-export function previewOperation(operation: Operation, pageRevision: number): Operation {
+export function previewOperation(operation: Operation, pageRevision: number, brief?: Brief): Operation {
   requireCurrentPage(operation, pageRevision)
   if (operation.phase !== 'working') throw new Error('请先编辑当前操作，再生成预览。')
-  return { ...operation, phase: 'previewed', plan: plan(operation.target, operation.instruction) }
+  return { ...operation, phase: 'previewed', plan: plan(operation.target, operation.instruction, brief) }
 }
 
 export function approveOperation(operation: Operation, pageRevision: number): Operation {

@@ -1,5 +1,7 @@
 import { VoiceInput, type VoiceTiming } from '../../packages/audio/voice.js'
-import { protections, type Target } from '../../packages/core/change.js'
+import { buttonRules, type Brief } from '../../packages/core/brief.js'
+import type { Target } from '../../packages/core/change.js'
+import { projectPanel } from './project.js'
 import {
   approveOperation,
   createOperation,
@@ -25,6 +27,7 @@ const feedback = get('feedback')
 const voice = new VoiceInput(button('voice'), get('voice-status'), get<HTMLMeterElement>('level'), {
   onInterrupt: () => endPress('收音已中断，请松开按键。'),
   onTiming: recordTiming,
+  onCancel: () => project.syncCopy(),
 })
 let selection: { node: HTMLButtonElement; text: HTMLElement; target: Target } | undefined
 let operation: Operation | undefined
@@ -32,11 +35,23 @@ let pageRevision = 0
 let comparing = false
 const triggerKeys = new Set(['F8', 'F13'])
 
-for (const protection of protections) {
-  const li = document.createElement('li')
-  li.textContent = protection
-  get('protections').append(li)
+const project = projectPanel(() => {
+  interrupt()
+  voice.edited()
+}, () => voice.busy, brief => {
+  pageRevision++
+  resetPreview()
+  showRules(brief)
+})
+
+function showRules(brief: Brief) {
+  get('protections').replaceChildren(...buttonRules(brief).map(rule => {
+    const li = document.createElement('li')
+    li.textContent = rule
+    return li
+  }))
 }
+showRules(project.brief)
 
 function resetPreview(invalidateOperation = true) {
   const preview = operation?.plan
@@ -124,12 +139,12 @@ function paint(original: boolean) {
 button('preview').onclick = previewChange
 function previewChange() {
   cancelPress()
-  resetPreview(false)
   if (!valid() || !selection) return
+  resetPreview()
   try {
     if (!operation) operation = createOperation(crypto.randomUUID(), selection.target, instruction.value, pageRevision)
     else operation = editOperation(operation, { target: selection.target, instruction: instruction.value, pageRevision })
-    const next = previewOperation(operation, pageRevision)
+    const next = previewOperation(operation, pageRevision, project.brief)
     if (next.plan?.change.kind === 'offset' && !desktop.matches) {
       operation = editOperation(operation, { instruction: instruction.value, pageRevision })
       error('间距仅在桌面生效，请将窗口拉宽到 960 px 或以上。窄屏可预览文案。')
@@ -172,6 +187,7 @@ instruction.oninput = () => {
 }
 undo.onclick = () => resetPreview()
 button('reset').onclick = () => {
+  project.reset()
   instruction.value = initial
   voice.edited()
   select(buttons()[0])
@@ -273,7 +289,8 @@ function endPress(message: string) {
   pressTimer = undefined
   pressCountdown = undefined
   pressedKey = undefined
-  probe.textContent = message
+  const prompt = project.modal.open ? get('project-probe') : probe
+  prompt.textContent = message
 }
 function cancelPress(message = '按键中断，请重新按 F8 或 F13。') {
   endPress(message)
@@ -290,11 +307,25 @@ window.addEventListener('pagehide', interrupt)
 document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt() })
 let beforeKey: Operation | undefined
 window.addEventListener('keydown', e => {
-  if (e.isTrusted && triggerKeys.has(e.key)) beforeKey = operation
+  if (!e.isTrusted || !triggerKeys.has(e.key)) return
+  if (project.modal.open) {
+    // Handle a project turn before the extension's document-level hit test.
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (!voice.enabled || e.repeat || e.isComposing || pressTimer !== undefined ||
+        document.hidden || !document.hasFocus()) return
+    beginPress(e, project.start(), get('project-probe'))
+    project.syncCopy()
+    return
+  }
+  beforeKey = operation
 }, true)
 document.addEventListener('keydown', e => {
   if (!e.isTrusted || e.isComposing) return
-  if (e.key === 'Escape') return cancelPress('已取消本次输入。')
+  if (e.key === 'Escape') {
+    if (project.modal.open && voice.busy) e.preventDefault()
+    return cancelPress('已取消本次输入。')
+  }
   if (!triggerKeys.has(e.key) || e.repeat || pressTimer !== undefined || document.hidden || !document.hasFocus()) return
   // The extension publishes its validated target synchronously during capture.
   if (e.defaultPrevented && operation && beforeKey === operation) return
@@ -310,20 +341,23 @@ document.addEventListener('keydown', e => {
     return
   }
   const held = operation
-  const key = pressedKey = e.key
-  const started = e.timeStamp
-  probe.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 30 秒）`
-  pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
-  pressCountdown = window.setInterval(() => {
-    const remaining = Math.max(0, Math.ceil(30 - (performance.now() - started) / 1000))
-    probe.textContent = `${key} 已按下 · 还可说 ${remaining} 秒 · 松开结束`
-  }, 1_000)
-  voice.start(text => {
+  beginPress(e, text => {
     if (operation !== held || !valid()) return
     instruction.value = text
     previewChange()
-  }, key, started)
+  }, probe)
 })
+function beginPress(e: KeyboardEvent, accept: (text: string) => void, prompt: HTMLElement) {
+  const key = pressedKey = e.key
+  const started = e.timeStamp
+  prompt.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 30 秒）`
+  pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
+  pressCountdown = window.setInterval(() => {
+    const remaining = Math.max(0, Math.ceil(30 - (performance.now() - started) / 1000))
+    prompt.textContent = `${key} 已按下 · 还可说 ${remaining} 秒 · 松开结束`
+  }, 1_000)
+  voice.start(accept, key, started)
+}
 document.addEventListener('keyup', e => {
   if (!e.isTrusted || e.key !== pressedKey || pressTimer === undefined) return
   endPress(`${e.key} 已松开 · 可重新指向并按 F8 或 F13`)
@@ -331,20 +365,40 @@ document.addEventListener('keyup', e => {
 })
 
 // Recent completed turns only. Keep raw speech, device IDs and draft text out of diagnostics.
-const timings: string[] = []
+type Measurement = VoiceTiming & { exact: boolean; preview: boolean; article: '01' | '02' | null }
+const timings: Measurement[] = []
 function recordTiming({ key, readyMs, micMs, releaseMs, audioMs, generation }: VoiceTiming) {
+  if (project.modal.open) return
   const exact = instruction.value.replace(/[，。！？、,.\s]/g, '') === '下移十二不对十六像素手机上别动'
-  const values = [key, Math.round(readyMs), Math.round(micMs), Math.round(releaseMs),
-    Math.round(audioMs), generation ?? '-', exact ? '是' : '否', operation?.plan ? '是' : '否']
-  timings.push(values.join('  '))
+  const target = selection?.target.id
+  timings.push({
+    key, readyMs: Math.round(readyMs), micMs: Math.round(micMs), releaseMs: Math.round(releaseMs),
+    audioMs: Math.round(audioMs), generation, exact, preview: !!operation?.plan,
+    article: target === 'post-02.read' ? '02' : target === 'post-01.read' ? '01' : null,
+  })
   if (timings.length > 20) timings.shift()
+  const median = (field: 'readyMs' | 'releaseMs') => {
+    const values = timings.map(t => t[field]).sort((a, b) => a - b)
+    return (values[Math.floor(values.length / 2)] + values[Math.floor((values.length - 1) / 2)]) / 2
+  }
   get('timing').hidden = false
   get('timing-count').textContent = String(timings.length)
-  get('timing-data').textContent = ['按键  收音  开麦  回填  音长  进程  命中  预览', ...timings].join('\n')
+  get('timing-summary').textContent = `示例句命中 ${timings.filter(t => t.exact).length}/${timings.length} · 收音中位 ${median('readyMs')} ms · 回填中位 ${median('releaseMs')} ms`
+  const rows = timings.map(t => [t.key, t.readyMs, t.micMs, t.releaseMs, t.audioMs, t.generation ?? '-',
+    t.exact ? '是' : '否', t.preview ? '是' : '否'].join('  '))
+  get('timing-data').textContent = ['按键  收音  开麦  回填  音长  进程  命中  预览', ...rows].join('\n')
+}
+button('export-timing').onclick = () => {
+  const file = new Blob([JSON.stringify({ schema: 1, timings }, null, 2)], { type: 'application/json' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = 'heimdall-voice.json'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 button('clear-timing').onclick = () => {
   timings.length = 0
-  get('timing-data').textContent = ''
+  get('timing-data').textContent = get('timing-summary').textContent = get('timing-count').textContent = ''
   get<HTMLDetailsElement>('timing').open = false
   get('timing').hidden = true
 }

@@ -8,6 +8,8 @@ const routes = new Map([
   ['/', ['demo/blog/index.html', 'text/html']],
   ['/style.css', ['demo/blog/style.css', 'text/css']],
   ['/landscape.svg', ['demo/blog/landscape.svg', 'image/svg+xml']],
+  ['/demo/blog/project.js', ['dist/demo/blog/project.js', 'text/javascript']],
+  ['/packages/core/brief.js', ['dist/packages/core/brief.js', 'text/javascript']],
   ['/demo/blog/app.js', ['dist/demo/blog/app.js', 'text/javascript']],
   ['/packages/audio/voice.js', ['dist/packages/audio/voice.js', 'text/javascript']],
   ['/packages/audio/capture-worklet.js', ['packages/audio/capture-worklet.js', 'text/javascript']],

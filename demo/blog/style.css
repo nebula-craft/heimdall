@@ -113,4 +113,25 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f6f5; padding:
 #timing { font-size:13px; color:#45534c; margin-top:18px }
 #timing p { margin-bottom:8px }
 #timing-data { font:12px/1.7 ui-monospace,monospace; overflow:auto; white-space:pre }
-#clear-timing { font-size:12px; padding:4px 9px }
+#timing-summary { font-weight:600; color:var(--green) }
+#export-timing,#clear-timing { font-size:12px; padding:4px 9px }
+#open-project { padding:5px 12px; font-size:13px; color:var(--green) }
+dialog { color:var(--ink); padding:24px; border:none; border-radius:14px; width:min(510px,94vw); max-height:92dvh; box-shadow:0 15px 75px #12231e33 }
+dialog::backdrop { background:#0a201c66 }
+dialog .heading { margin-bottom:10px }
+dialog .heading button,#undo-project:enabled { color:var(--green) }
+#project-version { margin-left:8px; font-size:13px; color:var(--muted); font-weight:400 }
+#project-draft { margin-block:12px; background:#e8f5f0; line-height:1.8; font-size:14px }
+.project-tools { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--line) }
+.project-tools summary { margin-block:4px 0; font-size:13px }
+.project-tools ol { padding-left:22px; font-size:13px; margin-bottom:6px; overflow-wrap:anywhere }
+.project-tools li:before { content:none }
+#undo-project { flex:none; font-size:13px; padding:4px 8px }
+dialog p { color:#4c605a; font-size:13px }
+#project-status { color:var(--green); min-height:22px; margin-bottom:10px }
+#project-status.error { color:#ac3619 }
+#copy-project { width:100% }
+@media(max-width:480px) {
+  .path { display:none }
+  dialog { padding:18px }
+}

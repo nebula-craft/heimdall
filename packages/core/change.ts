@@ -1,11 +1,11 @@
+import { buttonRules, createBrief, type Brief } from './brief.js'
+
 export type Change =
   | { kind: 'offset'; delta: number; withdrawn?: number }
   | { kind: 'label'; value: string }
 
 export type Target = { id: string; name: string; label: string; top: number }
 export type Plan = { target: Target; change: Change; scope: string; diff: string; draft: string }
-
-export const protections = ['仅此按钮，其他卡片不变', '保留原点击行为', '背景保持米白，音乐播放器继续暂缓', '禁止新增第三方 UI 框架']
 
 // Only normalize complete spoken numbers in the offset grammar. Leave quoted labels untouched.
 function normalizeNumbers(sentence: string) {
@@ -30,6 +30,9 @@ export function parse(input: string): Change {
     return { kind: 'label', value }
   }
   const move = /^(?:把)?(?:这个)?(?:按钮)?(?:往|向)?([上下])移(?:动)?(\d{1,3})(?:像素|px)?(?:[，,。…\.]*不对[，,。…\.]*(?:改成|改为)?(\d{1,3})(?:像素|px)?)?[，,。]?(?:(?:手机上|手机端|移动端)(?:别动|不变|保持不变))?[。！]?$/i.exec(normalizeNumbers(sentence.replace(/[ \t]/g, '')))
+  if (!move && /[十百零一二三四五六七八九0-9]+[，,。…\s]*(?:不?对)?[，,。…\s]*[十百零一二三四五六七八九0-9]+/.test(sentence) && /移|像素/.test(sentence)) {
+    throw new Error('请核对方向、数字和「不对」是否完整。原话已保留，修改后再预览。')
+  }
   if (!move) throw new Error('请一次只改一项。试试「下移 16 像素」或「文案改成“继续阅读”」。')
   const sign = move[1] === '下' ? 1 : -1
   const delta = sign * Number(move[3] ?? move[2])
@@ -37,7 +40,7 @@ export function parse(input: string): Change {
   return move[3] ? { kind: 'offset', delta, withdrawn: sign * Number(move[2]) } : { kind: 'offset', delta }
 }
 
-export function plan(target: Target, input: string): Plan {
+export function plan(target: Target, input: string, brief: Brief = createBrief()): Plan {
   const change = parse(input)
   let scope: string
   let diff: string
@@ -57,7 +60,7 @@ export function plan(target: Target, input: string): Plan {
   const draft = [
     `个人博客首页 · ${target.name} · 「${target.label}」按钮（${target.id}）`,
     `${scope}，${diff}。`,
-    [...protections, preserve].join('。') + '。',
+    [...buttonRules(brief), preserve].join('。') + '。',
     '如需修改共享规则，请先说明影响并等我确认。'
   ].join('\n')
   return { target, change, scope, diff, draft }
