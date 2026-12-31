@@ -1,6 +1,15 @@
 // AudioContext resamples to 16 kHz. Only mono PCM and a meter value leave this thread.
 class Capture extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.port.onmessage = ({ data }) => {
+      if (data === 'stop') this.stopped = true
+    }
+  }
+
   process(inputs) {
+    // The shared context outlives a press. Retire this processor on release.
+    if (this.stopped) return false
     const samples = inputs[0][0]
     if (!samples) return true
     const pcm = new Int16Array(samples.length)

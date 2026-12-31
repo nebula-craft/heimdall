@@ -49,6 +49,28 @@ def read_exact(stream, length):
     return bytes(chunks)
 
 
+def process_frame(source, sink, recognizer):
+    # Drop references to PCM, decoded text and JSON before blocking on the next header.
+    header = read_exact(source, 4)
+    if header is None:
+        return 0
+    if len(header) != 4:
+        return 2
+    length = struct.unpack("<I", header)[0]
+    if length > MAX_BYTES or length % 2:
+        return 2
+    pcm = read_exact(source, length)
+    if pcm is None or len(pcm) != length:
+        return 2
+    try:
+        result = {"text": recognize(pcm, recognizer)}
+    except Exception:
+        result = {"error": True}
+    sink.write(json.dumps(result, ensure_ascii=True) + "\n")
+    sink.flush()
+    return None
+
+
 def persistent():
     try:
         import numpy  # Load native modules during worker startup, before the first user request.
@@ -61,27 +83,9 @@ def persistent():
         sys.stdout.flush()
         return 1
 
-    source = sys.stdin.buffer
-    sink = sys.stdout
-    while True:
-        header = read_exact(source, 4)
-        if header is None:
-            return 0
-        if len(header) != 4:
-            return 2
-        length = struct.unpack("<I", header)[0]
-        if length > MAX_BYTES or length % 2:
-            return 2
-        pcm = read_exact(source, length)
-        if pcm is None or len(pcm) != length:
-            return 2
-        try:
-            text = recognize(pcm, recognizer)
-            result = {"text": text}
-        except Exception:
-            result = {"error": True}
-        sink.write(json.dumps(result, ensure_ascii=True) + "\n")
-        sink.flush()
+    while (status := process_frame(sys.stdin.buffer, sys.stdout, recognizer)) is None:
+        pass
+    return status
 
 
 if __name__ == "__main__" and "--persistent" in sys.argv[1:]:

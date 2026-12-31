@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Heimdall M01 Page Probe",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Select one visible instance in the local Heimdall demo.",
   "permissions": ["activeTab", "scripting"],
   "action": {

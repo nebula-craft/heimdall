@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Heimdall · F13 台架</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0 auto; max-width:860px; padding:5vh 5%; font:16px/1.6 "PingFang SC","Microsoft YaHei",sans-serif; color:#1d2c29; font-variant-numeric:tabular-nums }
+    header,.controls,.status { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between }
+    header { padding-bottom:12px; border-bottom:1px solid #becfc8 }
+    h1 { font-size:clamp(20px,4vw,26px); margin:0 }
+    h2 { margin-top:32px; font-size:19px }
+    button,select { font:inherit; color:#15423a; border:1px solid #afc4bb; border-radius:7px; background:white; padding:8px 14px; cursor:pointer }
+    button:enabled:hover { background:#eaf4ef }
+    button:disabled,select:disabled { color:#687972; background:#f3f6f4; cursor:default }
+    #toggle { background:#086652; color:white; border-color:#086652; min-width:120px }
+    #toggle:hover { background:#014c3c }
+    :focus-visible { outline:3px solid #089780; outline-offset:3px }
+    .controls { margin-top:28px }
+    .status { background:#edf5f0; color:#075442; padding:18px; border-radius:8px }
+    .status[data-held] { background:#086652; color:white }
+    #clock { font-family:Consolas,monospace }
+    dl { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:16px 0 }
+    dt { font-size:14px; color:#52635b }
+    dd { margin:0; font-size:clamp(24px,5vw,36px); font-weight:600 }
+    #note { font-size:14px; color:#923314; min-height:1.6em }
+    small { color:#52635b }
+    ol { list-style:none; padding:0 }
+    li { padding:10px 0; border-top:1px solid #dce2de; font-size:14px }
+    @media(max-width:520px) { dl { grid-template-columns:repeat(2,1fr) } }
+  </style>
+  <script src="./bench.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Heimdall · F13 台架</h1>
+    <button id="export" disabled>导出全部 JSON</button>
+  </header>
+  <main>
+    <div class="controls">
+      <select id="stage" aria-label="测试项目">
+        <option value="idle">01　静置 30 秒</option>
+        <option value="short">02　短按 10 次</option>
+        <option value="long">03　长按 5 次</option>
+        <option value="rapid">04　快按 20 次</option>
+        <option value="timeout">05　超时与恢复</option>
+        <option value="reconnect">06　拔插与恢复</option>
+      </select>
+      <button id="toggle">开始本组</button>
+    </div>
+    <p id="hint"></p>
+    <div class="status">
+      <strong id="state" role="status">等待开始</strong>
+      <span id="clock">0.0 s</span>
+    </div>
+    <dl>
+      <div><dt>按下</dt><dd id="down">0</dd></div>
+      <div><dt>松开</dt><dd id="up">0</dd></div>
+      <div><dt>配对</dt><dd id="pairs">0</dd></div>
+      <div><dt>最近一对 · 毫秒</dt><dd id="last">—</dd></div>
+    </dl>
+    <div id="note" role="alert"></div>
+    <small>保持此页在前台。只在计时期间统计浏览器收到的 F13，系统长按连发单列。记录留在本页内存，刷新前请导出。</small>
+    <h2>本次记录</h2>
+    <ol id="history" reversed></ol>
+  </main>
+</body>
+</html>

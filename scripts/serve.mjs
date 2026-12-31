@@ -17,8 +17,8 @@ const routes = new Map([
   ['/packages/extension/content.css', ['packages/extension/content.css', 'text/css']],
 ])
 
-export function serve(port) {
-  const recognition = createVoiceService()
+export function serve(port, voiceOptions) {
+  const recognition = createVoiceService(voiceOptions)
   const server = createServer(async (req, res) => {
     const hosts = ['127.0.0.1', 'localhost'].map(name => name + (req.socket.localPort === 80 ? '' : ':' + req.socket.localPort))
     if (!hosts.includes(req.headers.host)) return res.writeHead(403).end()

@@ -3,16 +3,53 @@ const rate = 16_000
 const mic = () => navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 }, video: false })
 const stop = (stream?: MediaStream) => stream?.getTracks().forEach(track => track.stop())
 
+const serviceErrors = new Map([
+  ['busy', '识别器正忙'],
+  ['missing', '缺少识别器或模型'],
+  ['closed', '识别服务已关闭'],
+  ['startup', '模型启动失败'],
+  ['startup_timeout', '模型启动超时'],
+  ['worker_exit', '识别进程退出'],
+  ['worker_io', '识别进程通信中断'],
+  ['protocol', '识别进程响应异常'],
+  ['decode', '语音解码失败'],
+  ['decode_timeout', '语音解码超时'],
+  ['spawn', '无法启动识别进程'],
+])
+
+class ServiceError extends Error {}
+
+async function readResult(response: Response) {
+  if (response.ok) return response.json()
+  if (response.status === 503) {
+    const code = (await response.json())?.error
+    const reason = serviceErrors.get(code)
+    if (reason) throw new ServiceError(`${reason}（${code}），请重试或打字。`)
+  }
+  throw new Error()
+}
+
+export type VoiceTiming = {
+  key: string
+  generation?: number
+  readyMs: number
+  micMs: number
+  releaseMs: number
+  audioMs: number
+}
+
 export class VoiceInput {
   private armed = false
   private recognizing = false
   private active?: Press
   private checking?: AbortController
+  private context?: AudioContext
 
   constructor(
     private toggle: HTMLButtonElement,
     private status: HTMLElement,
     private level: HTMLMeterElement,
+    private events: { onInterrupt?: () => void; onTiming?: (timing: VoiceTiming) => void } = {},
   ) {
     if (location.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(location.hostname)) return
     toggle.hidden = false
@@ -21,6 +58,9 @@ export class VoiceInput {
       if (this.armed || this.checking) this.disable('语音已关闭，可继续打字。')
       else void this.enable()
     }
+    window.addEventListener('pagehide', () => {
+      if (this.armed || this.checking) this.disable('语音已关闭，可继续打字。')
+    })
   }
 
   private message(text: string) {
@@ -31,16 +71,20 @@ export class VoiceInput {
   private async enable() {
     const check = this.checking = new AbortController()
     this.toggle.textContent = '取消授权检查'
-    this.message('请允许使用麦克风。检查后会立即释放，按住 F8 才收音。')
+    this.message('请允许使用麦克风。检查后会立即释放，按住 F8 或 F13 才收音。')
     try {
-      // Resolve permission before the first press. Never wait on a prompt with F8 held.
+      // Resolve permission before the first press. Only the audio engine stays warm.
       const stream = await mic()
       stop(stream)
       if (check.signal.aborted) return
       this.message('权限检查完成 · 正在准备本机识别器…')
-      const response = await fetch('/api/voice', { signal: check.signal, redirect: 'error' })
-      if (!response.ok) throw new Error()
-      const available = (await response.json()).available
+      const context = this.context = new AudioContext({ sampleRate: rate })
+      const [response] = await Promise.all([
+        fetch('/api/voice', { signal: check.signal, redirect: 'error' }),
+        context.audioWorklet.addModule('/packages/audio/capture-worklet.js'),
+        context.resume(),
+      ])
+      const { available } = await readResult(response)
       if (check.signal.aborted) return
       this.recognizing = available === true
       this.armed = true
@@ -49,7 +93,9 @@ export class VoiceInput {
       this.toggle.setAttribute('aria-pressed', 'true')
       this.message(this.ready())
     } catch (err) {
-      if (!check.signal.aborted) this.disable(err instanceof DOMException && err.name === 'NotAllowedError'
+      if (check.signal.aborted) return
+      if (err instanceof ServiceError) return this.disable(err.message)
+      this.disable(err instanceof DOMException && err.name === 'NotAllowedError'
         ? '未获麦克风权限，请继续打字或在浏览器中允许后重试。'
         : '麦克风或本机识别器不可用，请继续打字或重试语音。')
     }
@@ -64,11 +110,16 @@ export class VoiceInput {
   private disable(message: string) {
     this.checking?.abort()
     this.checking = undefined
+    const interrupted = Boolean(this.active)
     this.cancel()
     this.armed = false
+    const context = this.context
+    this.context = undefined
+    if (context && context.state !== 'closed') void context.close()
     this.toggle.textContent = '启用麦克风'
     this.toggle.setAttribute('aria-pressed', 'false')
     this.message(message)
+    if (interrupted) this.events.onInterrupt?.()
   }
 
   edited() {
@@ -85,13 +136,14 @@ export class VoiceInput {
     this.message(message ?? this.ready())
   }
 
-  start(onText: (text: string) => void, triggerKey = 'F8') {
-    if (!this.armed) return
+  start(onText: (text: string) => void, triggerKey = 'F8', started = performance.now()) {
+    if (!this.armed || !this.context) return
     this.cancel()
     this.message('正在打开麦克风…')
-    const press = this.active = new Press(onText)
-    void press.open(
+    const press = this.active = new Press(onText, triggerKey)
+    void press.open(this.context,
       () => {
+        press.readyMs = performance.now() - started
         this.level.value = 0
         this.level.hidden = false
         this.message(this.recognizing ? `正在收音 · 松开 ${triggerKey} 转写，Esc 取消` : '正在收音 · 仅测音量，不转写')
@@ -103,21 +155,20 @@ export class VoiceInput {
     )
   }
 
-  async finish() {
+  async finish(released = performance.now()) {
     const press = this.active
     if (!press) return
     const pcm = press.finish()
     this.level.hidden = true
     if (!this.recognizing) return this.cancel('音轨已释放。仅测试音量，未转写，请用文字预览。')
-    if (!pcm) return this.cancel('未听清，请按住 F8，看到收音提示后再说。')
+    if (!pcm) return this.cancel(`未听清，请按住 ${press.key}，看到收音提示后再说。`)
     this.message('已松开 · 正在本机转写…')
     try {
       const response = await fetch('/api/voice', {
         method: 'POST', body: pcm, signal: press.request.signal, redirect: 'error',
         headers: { 'Content-Type': 'application/octet-stream' },
       })
-      if (!response.ok) throw new Error()
-      const { text } = await response.json()
+      const { text, generation } = await readResult(response)
       if (this.active !== press) return
       if (typeof text !== 'string' || !text.trim() || text.length > 180) {
         return this.cancel('没有可用的短句，请重试或打字。')
@@ -125,48 +176,60 @@ export class VoiceInput {
       this.active = undefined
       this.message('已转写 · 请核对原话、数字和否定词，可直接修改。')
       press.onText(text.trim())
-    } catch {
-      if (this.active === press) this.cancel('本机转写失败，请重试或打字。')
+      this.events.onTiming?.({
+        key: press.key,
+        generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : undefined,
+        readyMs: press.readyMs,
+        micMs: press.micMs,
+        releaseMs: performance.now() - released,
+        audioMs: pcm.length / rate * 1000,
+      })
+    } catch (err) {
+      if (this.active === press) this.cancel(err instanceof ServiceError ? err.message : '本机转写失败，请重试或打字。')
     }
   }
 }
 
 class Press {
   readonly request = new AbortController()
+  readyMs = 0
+  micMs = 0
   private stream?: MediaStream
-  private context?: AudioContext
+  private source?: MediaStreamAudioSourceNode
   private worklet?: AudioWorkletNode
   private samples = new Int16Array(rate * 30)
   private length = 0
   private audible = 0
   private closed = false
 
-  constructor(readonly onText: (text: string) => void) {}
+  constructor(readonly onText: (text: string) => void, readonly key: string) {}
 
-  async open(ready: () => void, meter: (rms: number) => void, fail: () => void) {
+  async open(context: AudioContext, ready: () => void, meter: (rms: number) => void, fail: () => void) {
     try {
+      const started = performance.now()
       const stream = await mic()
+      this.micMs = performance.now() - started
       if (this.closed) return stop(stream)
       this.stream = stream
       const track = stream.getAudioTracks()[0]
       if (track.readyState !== 'live') return fail()
       track.onended = track.onmute = () => { if (!this.closed) fail() }
-      const context = this.context = new AudioContext({ sampleRate: rate })
-      await context.audioWorklet.addModule('/packages/audio/capture-worklet.js')
+      if (context.state !== 'running') await context.resume()
       if (this.closed) return
       const worklet = this.worklet = new AudioWorkletNode(context, 'heimdall-capture', { numberOfOutputs: 0 })
       worklet.onprocessorerror = () => { if (!this.closed) fail() }
       worklet.port.onmessage = ({ data: { rms, pcm } }) => {
         if (this.closed) return
+        // Announce capture only when the worklet has actually delivered a frame.
+        if (!this.length) ready()
         if (this.length + pcm.length > this.samples.length) return fail()
         this.samples.set(pcm, this.length)
         this.length += pcm.length
         if (rms > 0.005) this.audible += pcm.length
         meter(rms)
       }
-      context.createMediaStreamSource(stream).connect(worklet)
-      await context.resume()
-      if (!this.closed) ready()
+      this.source = context.createMediaStreamSource(stream)
+      this.source.connect(worklet)
     } catch {
       if (!this.closed) fail()
     }
@@ -182,10 +245,20 @@ class Press {
   dispose() {
     if (this.closed) return
     this.closed = true
-    stop(this.stream)
-    this.worklet?.port.close()
-    this.worklet?.disconnect()
-    void this.context?.close()
+    if (this.stream) {
+      for (const track of this.stream.getTracks()) track.onended = track.onmute = null
+      stop(this.stream)
+      this.stream = undefined
+    }
+    this.source?.disconnect()
+    this.source = undefined
+    if (this.worklet) {
+      this.worklet.onprocessorerror = this.worklet.port.onmessage = null
+      this.worklet.port.postMessage('stop')
+      this.worklet.port.close()
+      this.worklet.disconnect()
+      this.worklet = undefined
+    }
     this.samples = new Int16Array(0)
   }
 }

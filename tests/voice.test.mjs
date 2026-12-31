@@ -44,6 +44,20 @@ test('按住说话与释放保护', async t => {
       window.copies = []
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: text => window.copies.push(text) } })
       window.tracks = []
+      window.contexts = []
+      window.worklets = []
+      window.AudioContext = class extends AudioContext {
+        constructor(...args) {
+          super(...args)
+          window.contexts.push(this)
+        }
+      }
+      window.AudioWorkletNode = class extends AudioWorkletNode {
+        constructor(...args) {
+          super(...args)
+          window.worklets.push(this)
+        }
+      }
       const media = navigator.mediaDevices
       const get = media.getUserMedia.bind(media)
       media.getUserMedia = async constraints => {
@@ -56,7 +70,7 @@ test('按住说话与释放保护', async t => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { available: !options.missing } })
       posts.push(route.request().postDataBuffer().length)
       if (options.wait) await options.wait
-      await route.fulfill({ json: { text: transcript } })
+      await route.fulfill({ json: { text: options.text ?? transcript, generation: options.generation } })
     })
     await page.goto(origin)
     if (options.extension) await page.addScriptTag({ url: '/packages/extension/content.js' })
@@ -92,9 +106,66 @@ test('按住说话与释放保护', async t => {
     })
     await page.click('#voice')
     assert.match(await page.textContent('#voice-status'), /未获麦克风权限/)
+    assert.equal(await page.evaluate(() => window.contexts.length), 0)
     await page.click('#sample')
     assert.match(await page.textContent('#diff'), /24 → 40/)
     assert.deepEqual(posts, [])
+  })
+
+  await t.test('授权后预热，按次隔离采集，取消后复用，关闭及离开时销毁', async t => {
+    const text = '下移十二对十六像素手机上比'
+    const { page, arm, press, finish, stopped, posts } = await setup(t, { text, generation: 'private' })
+    await arm()
+    assert.deepEqual(await page.evaluate(() => [window.contexts[0].state, window.worklets.length]), ['running', 0])
+    await press()
+    await page.keyboard.press('Escape')
+    await finish()
+    assert.deepEqual(posts, [])
+    await press()
+    assert.deepEqual(await page.evaluate(() => ({
+      engines: window.contexts.length,
+      worklets: window.worklets.length,
+      detached: window.worklets[0].port.onmessage === null,
+      tracks: window.tracks.map(t => t.readyState),
+    })), { engines: 1, worklets: 2, detached: true, tracks: ['ended', 'ended', 'live'] })
+    await page.waitForTimeout(1400)
+    await finish()
+    await page.waitForSelector('#voice-status:text("已转写")')
+    assert.equal(posts.length, 1)
+    assert.equal(await page.inputValue('#instruction'), text)
+    assert.ok(await page.isDisabled('#copy'))
+    const timing = await page.textContent('#timing-data')
+    assert.match(timing, /F8\s+\d+\s+\d+\s+\d+\s+\d+\s+-\s+否\s+否$/)
+    assert.doesNotMatch(timing, /下移|private/)
+    await page.click('#voice')
+    await page.waitForFunction(() => window.contexts[0].state === 'closed')
+    await arm()
+    await press()
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    await stopped()
+    await page.waitForFunction(() => window.contexts.length === 2 && window.contexts[1].state === 'closed')
+    assert.equal(await page.getAttribute('#voice', 'aria-pressed'), 'false')
+    assert.equal(posts.length, 1)
+  })
+
+  await t.test('预热未完成就关闭，不保留音轨、迟到的模块或旧授权状态', async t => {
+    const { page, arm, stopped } = await setup(t)
+    await page.evaluate(() => {
+      const load = Worklet.prototype.addModule
+      Worklet.prototype.addModule = function () {
+        Worklet.prototype.addModule = load
+        return new Promise(resolve => { window.finishOldLoad = resolve })
+      }
+    })
+    await page.click('#voice')
+    await page.waitForFunction(() => window.finishOldLoad)
+    await stopped()
+    await page.click('#voice')
+    await page.waitForFunction(() => window.contexts[0].state === 'closed')
+    await arm()
+    await page.evaluate(() => window.finishOldLoad())
+    assert.equal(await page.getAttribute('#voice', 'aria-pressed'), 'true')
+    assert.deepEqual(await page.evaluate(() => window.contexts.map(c => c.state)), ['closed', 'running'])
   })
 
   await t.test('扩展按下滑走、重复键、真实音轨和工作线程、模拟识别只回填一次', async t => {
@@ -131,6 +202,66 @@ test('按住说话与释放保护', async t => {
     assert.ok(await page.isDisabled('#copy'))
   })
 
+  await t.test('Chrome 模拟 F13 经扩展锁定、松开、转写，识别器忙时可直接重试', async t => {
+    const { page, arm, nodes, stopped, posts } = await setup(t, { extension: true, generation: 7 })
+    const cdp = await page.context().newCDPSession(page)
+    const dispatch = type => cdp.send('Input.dispatchKeyEvent', {
+      type, key: 'F13', code: 'F13', windowsVirtualKeyCode: 124,
+    })
+    await page.fill('#instruction', '原有文字')
+    await arm()
+    await page.route('**/api/voice', route => route.fulfill({
+      status: 503, json: { error: 'busy' },
+    }), { times: 1 })
+    for (let round = 0; round < 2; round++) {
+      await nodes.last().hover()
+      await dispatch('rawKeyDown')
+      await page.waitForSelector('#level:visible')
+      assert.match(await page.textContent('#voice-status'), /松开 F13/)
+      await nodes.first().hover()
+      await page.waitForTimeout(1400)
+      await dispatch('keyUp')
+      await stopped()
+      if (!round) {
+        await page.waitForSelector('#voice-status:text("busy")')
+        assert.equal(await page.inputValue('#instruction'), '原有文字')
+        assert.ok(await page.isDisabled('#copy'))
+        assert.ok(await page.isHidden('#timing'))
+      }
+    }
+    await page.waitForSelector('#copy:enabled')
+    assert.match(await page.textContent('#draft'), /post-02\.read/)
+    assert.equal(await page.inputValue('#instruction'), transcript)
+    assert.equal(posts.length, 1)
+    assert.deepEqual(await page.evaluate(() => window.copies), [])
+    assert.equal(await page.textContent('#timing-count'), '1')
+    const timing = (await page.textContent('#timing-data')).split('\n').slice(1)
+    assert.equal(timing.length, 1)
+    const [key, ready, mic, release, duration, ...result] = timing[0].split(/\s+/)
+    assert.equal(key, 'F13')
+    assert.ok(Number(ready) >= Number(mic) && Number(mic) >= 0 && Number(release) >= 0)
+    assert.equal(Number(duration), Math.round(posts[0] / 32))
+    assert.deepEqual(result, ['7', '是', '是'])
+    await page.click('#timing summary')
+    await page.click('#clear-timing')
+    assert.ok(await page.isHidden('#timing'))
+    assert.equal(await page.textContent('#timing-data'), '')
+  })
+
+  await t.test('预热失败只展示允许的错误码，兼容空响应对象，释放音轨与上下文', async t => {
+    const { page, stopped } = await setup(t)
+    for (const error of ['startup_timeout', 'internal/private/path', undefined]) {
+      await page.route('**/api/voice', route => route.fulfill({ status: 503, json: { error } }), { times: 1 })
+      await page.click('#voice')
+      await page.waitForSelector('#voice:text("启用麦克风")')
+      await stopped()
+      await page.waitForFunction(() => window.contexts.every(c => c.state === 'closed'))
+      const status = await page.textContent('#voice-status')
+      if (error === 'startup_timeout') assert.match(status, /模型启动超时（startup_timeout）/)
+      else assert.equal(status, '麦克风或本机识别器不可用，请继续打字或重试语音。')
+    }
+  })
+
   await t.test('授权迟到、失焦、Esc、切目标、设备断开、超时均释放音轨，不改写原文', async t => {
     const { page, nodes, arm, press, finish, stopped, posts } = await setup(t)
     await page.clock.install()
@@ -157,6 +288,7 @@ test('按住说话与释放保护', async t => {
       await press()
       await action()
       await stopped()
+      assert.doesNotMatch(await page.textContent('#probe'), /已按下|还可说/)
       await finish()
       assert.ok(await page.isDisabled('#copy'))
     }
@@ -177,6 +309,7 @@ test('按住说话与释放保护', async t => {
     resolve()
     await page.waitForLoadState('networkidle')
     assert.equal(posts.length, 1)
+    assert.ok(await page.isHidden('#timing'))
     assert.match(await page.textContent('#diff'), /24 → 16/)
     assert.equal(await page.inputValue('#instruction'), '上移八像素')
   })

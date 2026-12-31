@@ -37,7 +37,7 @@ async function showState() {
   }
 
   status.textContent = probeEnabled
-    ? '当前页已启用。悬停在「阅读全文」上按 F8，可固定该按钮。'
+    ? '当前页已启用。悬停在「阅读全文」上按 F8 或 F13，可固定该按钮。'
     : '点击后只在当前页临时启用 M01 命中。'
   toggle.textContent = probeEnabled ? '停止页面命中' : '授权并启用页面命中'
   toggle.disabled = false

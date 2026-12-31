@@ -110,3 +110,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f6f5; padding:
   .review { padding-top:12px; margin-top:12px }
   ul { margin-block:8px 12px }
 }
+#timing { font-size:13px; color:#45534c; margin-top:18px }
+#timing p { margin-bottom:8px }
+#timing-data { font:12px/1.7 ui-monospace,monospace; overflow:auto; white-space:pre }
+#clear-timing { font-size:12px; padding:4px 9px }

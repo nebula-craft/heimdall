@@ -1,4 +1,4 @@
-import { VoiceInput } from '../../packages/audio/voice.js'
+import { VoiceInput, type VoiceTiming } from '../../packages/audio/voice.js'
 import { protections, type Target } from '../../packages/core/change.js'
 import {
   approveOperation,
@@ -22,7 +22,10 @@ const undo = button('undo')
 const receipt = get('receipt')
 const idle = receipt.textContent
 const feedback = get('feedback')
-const voice = new VoiceInput(button('voice'), get('voice-status'), get<HTMLMeterElement>('level'))
+const voice = new VoiceInput(button('voice'), get('voice-status'), get<HTMLMeterElement>('level'), {
+  onInterrupt: () => endPress('收音已中断，请松开按键。'),
+  onTiming: recordTiming,
+})
 let selection: { node: HTMLButtonElement; text: HTMLElement; target: Target } | undefined
 let operation: Operation | undefined
 let pageRevision = 0
@@ -78,7 +81,7 @@ function select(node?: HTMLButtonElement) {
   const id = node?.dataset.instance
   const text = node?.querySelector('span')
   if (!node || !id || !text || !node.isConnected || buttons().filter(b => b.dataset.instance === id).length !== 1) {
-    clearTarget('请指向唯一的「阅读全文」按钮后再按 F8。')
+    clearTarget('请指向唯一的「阅读全文」按钮后再按 F8 或 F13。')
     return
   }
   cancelPress()
@@ -236,7 +239,7 @@ document.addEventListener('heimdall:m01-target', event => {
     if (!selection) return
     const { node, target } = selection
     const changed = !node.isConnected || buttons().filter(b => b.dataset.instance === target.id).length !== 1
-    clearTarget(changed ? '原按钮已变化或标识重复，请重新选择。' : '请移到唯一的按钮上，再按 F8 重新选择。', changed)
+    clearTarget(changed ? '原按钮已变化或标识重复，请重新选择。' : '请移到唯一的按钮上，再按 F8 或 F13 重新选择。', changed)
     return
   }
   if (typeof instanceId !== 'string') {
@@ -272,7 +275,7 @@ function endPress(message: string) {
   pressedKey = undefined
   probe.textContent = message
 }
-function cancelPress(message = '按键中断，请重新按 F8。') {
+function cancelPress(message = '按键中断，请重新按 F8 或 F13。') {
   endPress(message)
   voice.cancel()
 }
@@ -303,12 +306,12 @@ document.addEventListener('keydown', e => {
       ? node : undefined)
   }
   if (!operation || !valid()) {
-    probe.textContent = 'F8 未选中 · 请移动光标到文章按钮上'
+    probe.textContent = `${e.key} 未选中 · 请移动光标到文章按钮上`
     return
   }
   const held = operation
   const key = pressedKey = e.key
-  const started = performance.now()
+  const started = e.timeStamp
   probe.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 30 秒）`
   pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
   pressCountdown = window.setInterval(() => {
@@ -319,13 +322,32 @@ document.addEventListener('keydown', e => {
     if (operation !== held || !valid()) return
     instruction.value = text
     previewChange()
-  }, key)
+  }, key, started)
 })
 document.addEventListener('keyup', e => {
   if (!e.isTrusted || e.key !== pressedKey || pressTimer === undefined) return
   endPress(`${e.key} 已松开 · 可重新指向并按 F8 或 F13`)
-  void voice.finish()
+  void voice.finish(e.timeStamp)
 })
+
+// Recent completed turns only. Keep raw speech, device IDs and draft text out of diagnostics.
+const timings: string[] = []
+function recordTiming({ key, readyMs, micMs, releaseMs, audioMs, generation }: VoiceTiming) {
+  const exact = instruction.value.replace(/[，。！？、,.\s]/g, '') === '下移十二不对十六像素手机上别动'
+  const values = [key, Math.round(readyMs), Math.round(micMs), Math.round(releaseMs),
+    Math.round(audioMs), generation ?? '-', exact ? '是' : '否', operation?.plan ? '是' : '否']
+  timings.push(values.join('  '))
+  if (timings.length > 20) timings.shift()
+  get('timing').hidden = false
+  get('timing-count').textContent = String(timings.length)
+  get('timing-data').textContent = ['按键  收音  开麦  回填  音长  进程  命中  预览', ...timings].join('\n')
+}
+button('clear-timing').onclick = () => {
+  timings.length = 0
+  get('timing-data').textContent = ''
+  get<HTMLDetailsElement>('timing').open = false
+  get('timing').hidden = true
+}
 
 function viewport() {
   cancelPress()

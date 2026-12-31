@@ -7,162 +7,138 @@ const python = local('dist/asr/venv/' + (process.platform === 'win32' ? 'Scripts
 const workerScript = local('workers/audio/transcribe.py')
 const required = [python, workerScript, local('dist/asr/model/model.int8.onnx'), local('dist/asr/model/tokens.txt')]
 const maxBytes = 30 * 16_000 * 2
-const startupLimitMs = 30_000
-const decodeLimitMs = 15_000
+const launchPython = () => spawn(python, ['-I', workerScript, '--persistent'], {
+  stdio: ['pipe', 'pipe', 'ignore'],
+})
 
-export function createVoiceService() {
+class VoiceError extends Error {}
+
+// Configuration is injectable only by the server/tests, never by an HTTP client.
+export function createVoiceService({
+  launch = launchPython, installed = () => required.every(existsSync),
+  startupMs = 30_000, decodeMs = 15_000, receiveMs = 10_000,
+} = {}) {
   let worker
-  let busy = false
+  let generation = 0
   let closed = false
+  let waiting
 
-  function fail(state, reason = new Error('Local recognition worker stopped')) {
-    if (!state || state.closed) return
-    state.closed = true
-    if (worker === state) worker = undefined
-    clearTimeout(state.startupTimer)
-    if (!state.readySettled) {
-      state.readySettled = true
-      state.rejectReady(reason)
+  function retire(state, code) {
+    if (state !== worker) return
+    worker = undefined
+    clearTimeout(state.timer)
+    const reason = new VoiceError(code)
+    state.ready.reject(reason)
+    state.pending?.reject(reason)
+    state.pending = undefined
+    // A Windows venv launcher may exit before its interpreter closes the pipes.
+    // Do not wait for "close" to invalidate this generation.
+    const { child } = state
+    if (code === 'closed') {
+      child.stdin.end()
+      const timer = setTimeout(() => child.kill(), 1500)
+      timer.unref()
+      child.once('close', () => clearTimeout(timer))
+    } else {
+      child.stdin.destroy()
+      child.stdout.destroy()
+      if (child.exitCode === null && child.signalCode === null) child.kill()
     }
-    if (state.pending) {
-      clearTimeout(state.pending.timer)
-      const pending = state.pending
-      state.pending = undefined
-      pending.reject(reason)
+  }
+
+  function consume(state, chunk) {
+    state.buffer += chunk
+    while (worker === state) {
+      const end = state.buffer.indexOf('\n')
+      if ((end < 0 ? state.buffer.length : end) > 8192) return retire(state, 'protocol')
+      if (end < 0) return
+      let message
+      try {
+        message = JSON.parse(state.buffer.slice(0, end))
+      } catch {
+        return retire(state, 'protocol')
+      }
+      state.buffer = state.buffer.slice(end + 1)
+      clearTimeout(state.timer)
+      if (!state.loaded) {
+        if (message?.ready !== true) return retire(state, 'startup')
+        state.loaded = true
+        state.ready.resolve(state)
+      } else {
+        const job = state.pending
+        if (!job) return retire(state, 'protocol')
+        if (message?.error === true) return retire(state, 'decode')
+        if (typeof message?.text !== 'string') return retire(state, 'protocol')
+        state.pending = undefined
+        job.resolve(message.text)
+      }
     }
-    if (state.child.exitCode === null && state.child.signalCode === null) state.child.kill()
   }
 
   function startWorker() {
-    if (closed) return Promise.reject(new Error('Voice service is closed'))
-    if (worker) return worker.ready
+    if (closed) throw new VoiceError('closed')
+    if (worker) return worker.ready.promise
 
-    let resolveReady
-    let rejectReady
-    const ready = new Promise((resolve, reject) => {
-      resolveReady = resolve
-      rejectReady = reject
-    })
-    const child = spawn(python, ['-I', workerScript, '--persistent'], {
-      stdio: ['pipe', 'pipe', 'ignore'],
-    })
-    const state = {
-      child,
-      ready,
-      resolveReady,
-      rejectReady,
-      readySettled: false,
-      startupTimer: undefined,
-      pending: undefined,
-      buffer: '',
-      closed: false,
+    let child
+    try {
+      child = launch()
+    } catch {
+      throw new VoiceError('spawn')
     }
-    worker = state
-    state.startupTimer = setTimeout(() => fail(state, new Error('Recognition worker startup timed out')), startupLimitMs)
-    state.startupTimer.unref?.()
-
+    const state = worker = {
+      child, generation: ++generation, ready: Promise.withResolvers(),
+      buffer: '', loaded: false, pending: undefined,
+      timer: setTimeout(() => retire(state, 'startup_timeout'), startupMs),
+    }
+    child.on('error', () => retire(state, 'spawn'))
+    child.once('exit', () => retire(state, 'worker_exit'))
+    child.once('close', () => retire(state, 'worker_exit'))
+    child.stdin.on('error', () => retire(state, 'worker_io'))
+    child.stdout.on('error', () => retire(state, 'worker_io'))
+    child.stdout.once('end', () => retire(state, 'worker_exit'))
     child.stdout.setEncoding('utf8')
-    child.stdout.on('data', chunk => {
-      state.buffer += chunk
-      if (state.buffer.length > 8192 && !state.buffer.includes('\n')) {
-        fail(state, new Error('Recognition worker response exceeded its limit'))
-        return
-      }
-      let newline
-      while ((newline = state.buffer.indexOf('\n')) >= 0) {
-        if (newline > 8192) {
-          fail(state, new Error('Recognition worker response exceeded its limit'))
-          return
-        }
-        const line = state.buffer.slice(0, newline)
-        state.buffer = state.buffer.slice(newline + 1)
-        let message
-        try {
-          message = JSON.parse(line)
-        } catch {
-          fail(state, new Error('Recognition worker sent invalid JSON'))
-          return
-        }
-
-        if (!state.readySettled) {
-          if (message.ready !== true) {
-            fail(state, new Error('Recognition worker could not load its model'))
-            return
-          }
-          clearTimeout(state.startupTimer)
-          state.readySettled = true
-          state.resolveReady(state)
-          continue
-        }
-
-        const pending = state.pending
-        if (!pending) {
-          fail(state, new Error('Recognition worker returned an unexpected response'))
-          return
-        }
-        clearTimeout(pending.timer)
-        state.pending = undefined
-        if (typeof message.text === 'string') pending.resolve(message.text)
-        else pending.reject(new Error('Recognition failed'))
-      }
-    })
-    child.once('error', error => fail(state, error))
-    child.once('close', () => {
-      if (!state.closed) fail(state)
-    })
-    child.stdin.on('error', error => fail(state, error))
-    return ready
+    child.stdout.on('data', chunk => consume(state, chunk))
+    return state.ready.promise
   }
 
-  function recognize(pcm, state) {
-    if (state.closed || worker !== state) throw new Error('Recognition worker stopped')
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => fail(state, new Error('Recognition timed out')), decodeLimitMs)
-      timer.unref?.()
-      state.pending = { resolve, reject, timer }
-      const header = Buffer.allocUnsafe(4)
-      header.writeUInt32LE(pcm.length)
+  function decode(state, pcm) {
+    const job = state.pending = Promise.withResolvers()
+    state.timer = setTimeout(() => retire(state, 'decode_timeout'), decodeMs)
+    const header = Buffer.allocUnsafe(4)
+    header.writeUInt32LE(pcm.length)
+    try {
       state.child.stdin.write(Buffer.concat([header, pcm]), error => {
-        if (error) fail(state, error)
+        if (error) retire(state, 'worker_io')
       })
-    })
+    } catch {
+      retire(state, 'worker_io')
+    }
+    return job.promise
   }
 
   function shutdown() {
     closed = true
-    const state = worker
-    if (!state) return
-    if (state.pending) {
-      fail(state, new Error('Voice service closed'))
-      return
-    }
-    worker = undefined
-    state.closed = true
-    clearTimeout(state.startupTimer)
-    state.child.stdin.end()
-    const timer = setTimeout(() => {
-      if (state.child.exitCode === null && state.child.signalCode === null) state.child.kill()
-    }, 1_500)
-    timer.unref?.()
-    state.child.once('close', () => clearTimeout(timer))
+    if (worker) retire(worker, 'closed')
   }
 
   async function handle(req, res) {
     function reply(code, body = {}) {
-      if (!res.destroyed) res.writeHead(code, {
+      if (!res.destroyed && !res.writableEnded) res.writeHead(code, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
       }).end(JSON.stringify(body))
     }
-
-    const available = !closed && required.every(existsSync)
+    const unavailable = reason => reply(503, {
+      error: reason instanceof VoiceError ? reason.message : 'worker_io',
+    })
     if (req.method === 'GET') {
-      if (!available) return reply(200, { available: false })
+      if (closed || !installed()) return reply(200, { available: false })
       try {
-        await startWorker()
-        return reply(200, { available: true })
-      } catch {
-        return reply(503)
+        const state = await startWorker()
+        if (worker !== state) throw new VoiceError('worker_exit')
+        return reply(200, { available: true, generation: state.generation })
+      } catch (error) {
+        return unavailable(error)
       }
     }
     if (req.method !== 'POST') return reply(405)
@@ -171,49 +147,60 @@ export function createVoiceService() {
     const length = Number(req.headers['content-length'])
     if (!Number.isInteger(length) || length < 2 || length % 2) return reply(400)
     if (length > maxBytes) return reply(413)
-    if (!available) return reply(503)
-    if (busy) return reply(503)
+    if (closed || !installed()) return reply(503, { error: closed ? 'closed' : 'missing' })
+    if (waiting) return reply(503, { error: 'busy' })
 
-    busy = true
+    // One bounded waiting slot, separate from the frame already on the pipe.
+    // Disconnect releases the slot immediately. Once written, the worker owns
+    // that frame until the matching line is consumed, even if its client left.
+    waiting = res
     const parts = []
-    let received = 0
+    const cancelled = () => waiting !== res || res.destroyed
+    const receiveTimer = setTimeout(() => req.destroy(), receiveMs)
+    const release = () => {
+      clearTimeout(receiveTimer)
+      if (waiting === res) waiting = undefined
+      parts.length = 0
+    }
+    res.once('close', release)
     try {
+      let received = 0
       for await (const part of req) {
         received += part.length
-        if (received > maxBytes || received > length) return reply(received > maxBytes ? 413 : 400)
+        if (received > length) return reply(400)
         parts.push(part)
       }
+      clearTimeout(receiveTimer)
+      if (cancelled()) return
       if (received !== length) return reply(400)
-      if (res.destroyed) return
 
-      const pcm = Buffer.concat(parts, received)
-      let activeWorker
-      let cancelled = false
-      const onClose = () => {
-        if (!res.writableFinished) {
-          cancelled = true
-          if (activeWorker && (activeWorker.pending || !activeWorker.readySettled)) {
-            fail(activeWorker, new Error('Request cancelled'))
+      try {
+        let state = await startWorker()
+        if (cancelled()) return
+        if (state.pending) {
+          try {
+            await state.pending.promise
+          } catch (error) {
+            // Only the previous frame failed. This one has never been sent.
+            if (cancelled()) return
+            if (worker === state || closed) throw error
+            state = await startWorker()
           }
         }
-      }
-      res.once('close', onClose)
-      try {
-        const starting = startWorker()
-        activeWorker = worker
-        await starting
-        if (cancelled || res.destroyed) return
-        const text = await recognize(pcm, activeWorker)
-        reply(200, { text })
-      } catch {
-        reply(503)
-      } finally {
-        res.off('close', onClose)
+        if (cancelled()) return
+        if (state !== worker) throw new VoiceError('worker_exit')
+        const result = decode(state, Buffer.concat(parts, length))
+        release()
+        const text = await result
+        reply(200, { text, generation: state.generation })
+      } catch (error) {
+        unavailable(error)
       }
     } catch {
       reply(400)
     } finally {
-      busy = false
+      release()
+      res.off('close', release)
     }
   }
 

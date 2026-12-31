@@ -42,7 +42,7 @@
           </article>
         </div>
       </div>
-      <div class="hint" id="probe" role="status">点击任一「阅读全文」选中按钮，也可悬停后按 <kbd>F8</kbd></div>
+      <div class="hint" id="probe" role="status">点击任一「阅读全文」选中按钮，也可悬停后按 <kbd>F8</kbd> 或 <kbd>F13</kbd></div>
     </section>
     <aside aria-label="变更面板">
       <div class="heading"><h2>变更草稿</h2><button id="undo" disabled>撤销预览</button></div>
@@ -79,6 +79,13 @@
       </details>
       <button id="copy" disabled>确认并复制草稿</button>
       <p class="note" id="receipt" role="status">仅复制文字，请在编程助手中检查后发送。</p>
+      <details id="timing" hidden>
+        <summary>本机转写记录 · 最近 <span id="timing-count"></span> 次</summary>
+        <p>仅计回填成功的语音。单位为毫秒，收音计至首帧，包含开麦。回填从松键计时。进程编号变化表示模型重新启动。</p>
+        <p>命中仅指与示例句「下移十二，不对，十六像素，手机上别动」去标点后相同。预览单独计数。</p>
+        <pre id="timing-data" tabindex="0"></pre>
+        <button id="clear-timing">清空记录</button>
+      </details>
     </aside>
   </main>
 </body>

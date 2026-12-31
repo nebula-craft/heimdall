@@ -91,7 +91,7 @@
     if (selected && event.target.closest(BUTTON_SELECTOR + ', #reset')) {
       // A page click takes precedence. Sending null would erase the new page selection.
       clearSelection()
-      announce('已切换为页面点选。移到目标上按 F8 可重新定位。')
+      announce('已切换为页面点选。移到目标上按 F8 或 F13 可重新定位。')
     }
   }
 
@@ -102,7 +102,7 @@
     if (event.repeat || holdTimer !== undefined) return
 
     if (!point || point.time > event.timeStamp || document.hidden || !document.hasFocus()) {
-      resetForReselect('请移到本页的「阅读全文」按钮上，再按 F8 选择。')
+      resetForReselect('请移到本页的「阅读全文」按钮上，再按 F8 或 F13 选择。')
       return
     }
 
@@ -126,7 +126,7 @@
     selectedHadProbeClass = selected.classList.contains(TARGET_CLASS)
     selected.classList.add(TARGET_CLASS)
     holdTimer = setTimeout(() => {
-      resetForReselect('30 秒内没有收到 F8 松开事件，本次选择已取消。请重新选择。')
+      resetForReselect(`30 秒内没有收到 ${holdKey} 松开事件，本次选择已取消。请重新选择。`)
     }, MAX_KEY_HOLD_MS)
     reportTarget(id)
     const label = node.textContent?.trim().replace(/\s+/g, ' ').slice(0, 100) || '无文字标签'
@@ -183,7 +183,7 @@
       attributes: true,
       attributeFilter: ['data-instance', 'aria-pressed'],
     })
-    announce('M01 已启用 · 移到唯一目标上按 F8。')
+    announce('M01 已启用 · 移到唯一目标上按 F8 或 F13。')
   }
 
   function onVisibilityChange() {
