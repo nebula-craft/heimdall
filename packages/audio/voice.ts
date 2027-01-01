@@ -17,24 +17,31 @@ const serviceErrors = new Map([
   ['spawn', '无法启动识别进程'],
 ])
 
-class ServiceError extends Error {}
+class ServiceError extends Error {
+  constructor(readonly code: string, reason: string) {
+    super(`${reason}（${code}），请重试或打字。`)
+  }
+}
 
 async function readResult(response: Response) {
   if (response.ok) return response.json()
   if (response.status === 503) {
     const code = (await response.json())?.error
     const reason = serviceErrors.get(code)
-    if (reason) throw new ServiceError(`${reason}（${code}），请重试或打字。`)
+    if (reason) throw new ServiceError(code, reason)
   }
   throw new Error()
 }
 
+type Outcome = 'filled' | 'cancelled' | 'timeout' | 'device' | 'level' | 'quiet' | 'empty' | 'service'
 export type VoiceTiming = {
+  outcome: Outcome
+  error?: string
   key: string
   generation?: number
-  readyMs: number
-  micMs: number
-  releaseMs: number
+  readyMs: number | null
+  micMs: number | null
+  releaseMs: number | null
   audioMs: number
 }
 
@@ -49,7 +56,7 @@ export class VoiceInput {
     private toggle: HTMLButtonElement,
     private status: HTMLElement,
     private level: HTMLMeterElement,
-    private events: { onInterrupt?: () => void; onCancel?: () => void; onTiming?: (timing: VoiceTiming) => void } = {},
+    private events: { onInterrupt?: () => void; onCancel?: () => void } = {},
   ) {
     if (location.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(location.hostname)) return
     toggle.hidden = false
@@ -113,11 +120,11 @@ export class VoiceInput {
       : '未安装本地模型。按住 F8 或 F13 仅测试音量，松开即丢弃，请用文字预览。'
   }
 
-  private disable(message: string) {
+  private disable(message: string, outcome: Outcome = 'cancelled') {
     this.checking?.abort()
     this.checking = undefined
     const interrupted = Boolean(this.active)
-    this.cancel()
+    this.cancel(undefined, outcome)
     this.armed = false
     const context = this.context
     this.context = undefined
@@ -132,22 +139,24 @@ export class VoiceInput {
     if (this.armed && !this.active) this.message(this.ready())
   }
 
-  cancel(message?: string) {
+  cancel(message?: string, outcome: Outcome = 'cancelled', error?: string) {
     if (!this.active) return
     const previous = this.active
     this.active = undefined
     previous.request.abort()
     previous.dispose()
+    previous.report(outcome, undefined, error)
     this.level.hidden = true
     this.message(message ?? this.ready())
     this.events.onCancel?.()
   }
 
-  start(onText: (text: string) => void, triggerKey = 'F8', started = performance.now()) {
+  start(onText: (text: string) => void, triggerKey = 'F8', started = performance.now(),
+        onTiming?: (timing: VoiceTiming) => void) {
     if (!this.armed || !this.context) return
     this.cancel()
     this.message('正在打开麦克风…')
-    const press = this.active = new Press(onText, triggerKey)
+    const press = this.active = new Press(onText, triggerKey, onTiming)
     void press.open(this.context,
       () => {
         press.readyMs = performance.now() - started
@@ -157,7 +166,7 @@ export class VoiceInput {
       },
       rms => { this.level.value = Math.min(1, rms * 8) },
       () => {
-        if (this.active === press) this.disable('收音中断，请检查设备或继续打字。')
+        if (this.active === press) this.disable('收音中断，请检查设备或继续打字。', 'device')
       },
     )
   }
@@ -165,42 +174,40 @@ export class VoiceInput {
   async finish(released = performance.now()) {
     const press = this.active
     if (!press) return
-    const pcm = press.finish()
+    const pcm = press.finish(released)
     this.level.hidden = true
-    if (!this.recognizing) return this.cancel('音轨已释放。仅测试音量，未转写，请用文字预览。')
-    if (!pcm) return this.cancel(`未听清，请按住 ${press.key}，看到收音提示后再说。`)
+    if (!this.recognizing) return this.cancel('音轨已释放。仅测试音量，未转写，请用文字预览。', 'level')
+    if (!pcm) return this.cancel(`未听清，请按住 ${press.key}，看到收音提示后再说。`, 'quiet')
     this.message('已松开 · 正在本机转写…')
+    let result
     try {
       const response = await fetch('/api/voice', {
         method: 'POST', body: pcm, signal: press.request.signal, redirect: 'error',
         headers: { 'Content-Type': 'application/octet-stream' },
       })
-      const { text, generation } = await readResult(response)
-      if (this.active !== press) return
-      if (typeof text !== 'string' || !text.trim() || text.length > 180) {
-        return this.cancel('没有可用的短句，请重试或打字。')
-      }
-      this.active = undefined
-      this.message('已转写 · 请核对原话、数字和否定词，可直接修改。')
-      press.onText(text.trim())
-      this.events.onTiming?.({
-        key: press.key,
-        generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : undefined,
-        readyMs: press.readyMs,
-        micMs: press.micMs,
-        releaseMs: performance.now() - released,
-        audioMs: pcm.length / rate * 1000,
-      })
+      result = await readResult(response)
     } catch (err) {
-      if (this.active === press) this.cancel(err instanceof ServiceError ? err.message : '本机转写失败，请重试或打字。')
+      if (this.active !== press) return
+      if (err instanceof ServiceError) return this.cancel(err.message, 'service', err.code)
+      return this.cancel('本机转写失败，请重试或打字。', 'service')
     }
+    const { text, generation } = result ?? {}
+    if (this.active !== press) return
+    if (typeof text !== 'string' || !text.trim() || text.length > 180) {
+      return this.cancel('没有可用的短句，请重试或打字。', 'empty')
+    }
+    this.active = undefined
+    this.message('已转写 · 请核对原话、数字和否定词，可直接修改。')
+    press.onText(text.trim())
+    press.report('filled', generation)
   }
 }
 
 class Press {
   readonly request = new AbortController()
-  readyMs = 0
-  micMs = 0
+  readyMs?: number
+  private micMs?: number
+  private released?: number
   private stream?: MediaStream
   private source?: MediaStreamAudioSourceNode
   private worklet?: AudioWorkletNode
@@ -209,7 +216,19 @@ class Press {
   private audible = 0
   private closed = false
 
-  constructor(readonly onText: (text: string) => void, readonly key: string) {}
+  constructor(readonly onText: (text: string) => void, readonly key: string,
+              private onTiming?: (timing: VoiceTiming) => void) {}
+
+  report(outcome: Outcome, generation?: number, error?: string) {
+    this.onTiming?.({
+      key: this.key, outcome, error,
+      generation: typeof generation === 'number' && Number.isSafeInteger(generation) && generation >= 0 ? generation : undefined,
+      readyMs: this.readyMs === undefined ? null : Math.round(this.readyMs),
+      micMs: this.micMs === undefined ? null : Math.round(this.micMs),
+      releaseMs: outcome === 'filled' && this.released !== undefined ? Math.round(performance.now() - this.released) : null,
+      audioMs: Math.round(this.length / rate * 1000),
+    })
+  }
 
   async open(context: AudioContext, ready: () => void, meter: (rms: number) => void, fail: () => void) {
     try {
@@ -242,7 +261,8 @@ class Press {
     }
   }
 
-  finish() {
+  finish(released: number) {
+    this.released = released
     // Reject short taps and near-silence rather than passing a placeholder to the planner.
     const pcm = this.audible >= rate * 0.08 ? this.samples.slice(0, this.length) : undefined
     this.dispose()

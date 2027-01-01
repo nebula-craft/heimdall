@@ -21,6 +21,14 @@
         <strong><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg><span id="viewport"></span></strong>
         <button id="reset">↺ 重置演示</button>
       </div>
+      <section id="trial" aria-label="内置麦读句对照" hidden>
+        <div role="status">
+          <b id="trial-progress"></b>
+          <p id="trial-phrase"></p>
+          <p id="trial-note"></p>
+        </div>
+        <button id="trial-export" disabled>导出本组 JSON</button>
+      </section>
       <div class="paper">
         <div class="cover">
           <small>FIELD NOTES &nbsp; / &nbsp; VOL. 01</small>
@@ -70,9 +78,15 @@
         <button id="compare" disabled>按住看原样</button>
       </div>
       <p id="feedback" role="status"></p>
+      <button id="edit-direction" hidden></button>
       <section class="review">
         <b>修改范围</b>
-        <p id="diff"></p>
+        <p id="diff" aria-live="polite"></p>
+        <div id="adjust" role="group" aria-label="沿原方向微调桌面间距" hidden>
+          <button id="nudge-up">上移 1 px</button>
+          <button id="nudge-down">下移 1 px</button>
+          <button id="restore-distance">还原指令值</button>
+        </div>
         <p id="scope"></p>
         <ul id="protections"></ul>
       </section>
@@ -83,10 +97,10 @@
       <button id="copy" disabled>确认并复制草稿</button>
       <p class="note" id="receipt" role="status">仅复制文字，请在编程助手中检查后发送。</p>
       <details id="timing" hidden>
-        <summary>本机转写记录 · 最近 <span id="timing-count"></span> 次</summary>
+        <summary>本机转写记录 · <span id="attempt-count"></span> 次尝试，<span id="timing-count"></span> 次回填</summary>
         <p id="timing-summary"></p>
-        <p>仅计文章按钮回填成功的语音。单位为毫秒，收音计至首帧，包含开麦。回填从松键计时。进程编号变化表示模型重新启动。</p>
-        <p>命中仅指与示例句「下移十二，不对，十六像素，手机上别动」去标点后相同。预览单独计数。</p>
+        <p>仅保留最近 20 次已锁定文章的语音尝试。中位数只算已回填轮次。收音从按下计至首帧，回填从松开计时，单位为毫秒。</p>
+        <p>原句以「下移」开头，长句以「向下移动」开头，后接「十二，不对，十六像素，手机上别动」。忽略标点和空格。位移预览记录撤回值、位移和两篇文章的实际间距（px）。人工修改不回写记录。</p>
         <pre id="timing-data" tabindex="0"></pre>
         <button id="export-timing">导出计时 JSON</button>
         <button id="clear-timing">清空记录</button>

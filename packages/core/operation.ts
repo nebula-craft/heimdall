@@ -45,10 +45,10 @@ function requireCurrentPage(operation: Operation, pageRevision: number) {
   if (operation.pageRevision !== pageRevision) throw new Error('页面已变化，请重新选择目标。')
 }
 
-export function previewOperation(operation: Operation, pageRevision: number, brief?: Brief): Operation {
+export function previewOperation(operation: Operation, pageRevision: number, brief?: Brief, manualDelta?: number): Operation {
   requireCurrentPage(operation, pageRevision)
   if (operation.phase !== 'working') throw new Error('请先编辑当前操作，再生成预览。')
-  return { ...operation, phase: 'previewed', plan: plan(operation.target, operation.instruction, brief) }
+  return { ...operation, phase: 'previewed', plan: plan(operation.target, operation.instruction, brief, manualDelta) }
 }
 
 export function approveOperation(operation: Operation, pageRevision: number): Operation {

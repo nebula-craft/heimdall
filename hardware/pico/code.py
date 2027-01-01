@@ -14,14 +14,32 @@ MAX_HOLD_MS = 30000
 TICKS_MASK = (1 << 29) - 1  # supervisor.ticks_ms() wraps even during the first minute or so.
 
 
+def synchronize(keyboard):
+    # Send only neutral reports while the host is enumerating the keyboard.
+    # These cannot release the previous device's key on all operating systems.
+    for delay in (0, 0.1, 0.3, 0.6):
+        if delay:
+            time.sleep(delay)
+        if not supervisor.runtime.usb_connected:
+            return False
+        try:
+            keyboard.release_all()
+        except OSError:
+            print("F13 neutral report failed; waiting for USB")
+            # No button processing until the final report succeeds.
+            ready = False
+        else:
+            ready = True
+    return ready
+
+
 def poll(button, keyboard):
     # Boot, soft reload and USB re-enumeration must all see a stable release first.
     stable = True
     candidate = True
     changed_at = supervisor.ticks_ms()
     down_at = None
-    keyboard.release_all()
-    print("Heimdall F13 ready; release the button before starting.")
+    print("Heimdall F13 ready after USB sync; release the button before starting.")
 
     while supervisor.runtime.usb_connected:
         now = supervisor.ticks_ms()
@@ -56,6 +74,8 @@ with digitalio.DigitalInOut(board.GP1) as pin:
         while not supervisor.runtime.usb_connected:
             time.sleep(0.05)
         hid = Keyboard(usb_hid.devices)
+        if not synchronize(hid):
+            continue
         try:
             poll(pin, hid)
         except OSError:

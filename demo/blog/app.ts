@@ -1,6 +1,7 @@
-import { VoiceInput, type VoiceTiming } from '../../packages/audio/voice.js'
+import { VoiceInput } from '../../packages/audio/voice.js'
 import { buttonRules, type Brief } from '../../packages/core/brief.js'
-import type { Target } from '../../packages/core/change.js'
+import { directionEdit, needsVoiceReview, type Target, type Plan } from '../../packages/core/change.js'
+import { recordTurn, trial, trialStopped } from './turns.js'
 import { projectPanel } from './project.js'
 import {
   approveOperation,
@@ -22,11 +23,15 @@ const compare = button('compare')
 const copy = button('copy')
 const undo = button('undo')
 const receipt = get('receipt')
+if (trial) {
+  instruction.value = ''
+  receipt.textContent = '对照期间不复制。请按题目读句，最后导出本组 JSON。'
+}
 const idle = receipt.textContent
 const feedback = get('feedback')
+const editDirection = button('edit-direction')
 const voice = new VoiceInput(button('voice'), get('voice-status'), get<HTMLMeterElement>('level'), {
-  onInterrupt: () => endPress('收音已中断，请松开按键。'),
-  onTiming: recordTiming,
+  onInterrupt: () => cancelPress('收音已中断，请松开按键。'),
   onCancel: () => project.syncCopy(),
 })
 let selection: { node: HTMLButtonElement; text: HTMLElement; target: Target } | undefined
@@ -54,6 +59,9 @@ function showRules(brief: Brief) {
 showRules(project.brief)
 
 function resetPreview(invalidateOperation = true) {
+  get('adjust').hidden = true
+  editDirection.hidden = true
+  editDirection.onclick = null
   const preview = operation?.plan
   if (selection && preview) {
     if (preview.change.kind === 'offset') {
@@ -131,13 +139,13 @@ function paint(original: boolean) {
   const { node, text, target } = selection
   const { change } = preview
   comparing = original
-  copy.disabled = original
+  copy.disabled = original || trial
   if (change.kind === 'offset') node.style.setProperty('--heimdall-preview-delta', (original ? 0 : change.delta) + 'px')
   else text.textContent = original ? target.label : change.value
 }
 
-button('preview').onclick = previewChange
-function previewChange() {
+button('preview').onclick = () => previewChange()
+function previewChange(spoken = false) {
   cancelPress()
   if (!valid() || !selection) return
   resetPreview()
@@ -150,6 +158,10 @@ function previewChange() {
       error('间距仅在桌面生效，请将窗口拉宽到 960 px 或以上。窄屏可预览文案。')
       return
     }
+    if (spoken && needsVoiceReview(next.plan!.change, instruction.value)) {
+      error('只收到部分指令或简句。请核对数字、改口和手机端限制，再点「预览修改」。')
+      return 'review'
+    }
     // The DOM still holds the original label until the first paint.
     comparing = true
     operation = next
@@ -160,18 +172,60 @@ function previewChange() {
       error('文案会遮挡文章标题，请缩短文案。')
       return
     }
-    feedback.textContent = next.plan!.change.kind === 'offset' && next.plan!.change.withdrawn !== undefined
-      ? `已撤回 ${Math.abs(next.plan!.change.withdrawn)} px，正在预览最终值。` : '正在预览，可按住看原样。'
-    get('scope').textContent = next.plan!.scope
-    get('diff').textContent = next.plan!.diff
-    get('draft').textContent = next.plan!.draft
+    describePlan(next.plan!)
     details.hidden = false
     undo.disabled = compare.disabled = false
   } catch (reason) {
     resetPreview(false)
     error((reason as Error).message)
+    const original = instruction.value
+    const edit = spoken && directionEdit(original)
+    if (edit) {
+      const source = operation
+      error('开头的方向词可能有误。可手动改字，核对后再预览。')
+      editDirection.textContent = `把「${edit.prefix}」改为「下移」`
+      editDirection.hidden = false
+      editDirection.onclick = () => {
+        if (operation !== source || instruction.value !== original || !valid()) return
+        example(edit.edited)
+        instruction.setSelectionRange(0, 2)
+        feedback.textContent = '已手动修改开头。请核对整句，再点「预览修改」。'
+      }
+    }
   }
 }
+
+function describePlan({ change, target, scope, diff, draft }: Plan) {
+  get('scope').textContent = scope
+  get('diff').textContent = diff
+  get('draft').textContent = draft
+  receipt.textContent = idle
+  feedback.textContent = '正在预览，可按住看原样。'
+  if (change.kind !== 'offset') return
+  const { delta, withdrawn, originalDelta } = change
+  const top = target.top + delta
+  if (originalDelta !== undefined) feedback.textContent = `已手动微调。指令值为 ${target.top + originalDelta} px，草稿采用 ${top} px。`
+  else if (withdrawn !== undefined) feedback.textContent = `已撤回 ${Math.abs(withdrawn)} px，正在预览最终值。`
+  get('adjust').hidden = false
+  button('nudge-up').disabled = top <= 8 || delta === 1
+  button('nudge-down').disabled = top >= 56 || delta === -1
+  button('restore-distance').disabled = originalDelta === undefined
+}
+
+// Preserve the instruction and its original correction. A manual change is a
+// new revision, so an old clipboard promise cannot confirm the adjusted draft.
+function adjust(step: number) {
+  const change = operation?.plan?.change
+  if (!operation || change?.kind !== 'offset' || comparing || !desktop.matches || !valid()) return
+  const manualDelta = step ? change.delta + step : undefined
+  const current = editOperation(operation, { instruction: operation.instruction, pageRevision })
+  operation = previewOperation(current, pageRevision, project.brief, manualDelta)
+  paint(false)
+  describePlan(operation.plan!)
+}
+button('nudge-up').onclick = () => adjust(-1)
+button('nudge-down').onclick = () => adjust(1)
+button('restore-distance').onclick = () => adjust(0)
 
 function titleRangeRight(title: HTMLElement) {
   const range = document.createRange()
@@ -223,7 +277,7 @@ compare.onkeyup = compare.onblur = window.onblur = release
 document.addEventListener('visibilitychange', release)
 
 copy.onclick = async () => {
-  if (!operation?.plan || comparing || !valid()) return
+  if (trial || !operation?.plan || comparing || !valid()) return
   const snapshot = approveOperation(operation, pageRevision)
   operation = snapshot
   const draft = snapshot.plan!.draft
@@ -282,6 +336,18 @@ const probe = get('probe')
 let pressTimer: number | undefined
 let pressCountdown: number | undefined
 let pressedKey: string | undefined
+let pressDeadline = 0
+let eventDeadline = 0
+document.addEventListener('heimdall:m01-expired', event => {
+  if (pressedKey && (event as CustomEvent<unknown>).detail === pressedKey) expirePress()
+})
+function expirePress() {
+  const message = pressedKey === 'F13'
+    ? 'F13 已按住 10 秒，本次输入已取消。请检查设备，或改用 F8。'
+    : '30 秒内未检测到松键，请检查侧键映射。'
+  endPress(message)
+  voice.cancel(message, 'timeout')
+}
 function endPress(message: string) {
   if (pressTimer === undefined) return
   window.clearTimeout(pressTimer)
@@ -293,6 +359,7 @@ function endPress(message: string) {
   prompt.textContent = message
 }
 function cancelPress(message = '按键中断，请重新按 F8 或 F13。') {
+  if (pressedKey) document.dispatchEvent(new CustomEvent('heimdall:m01-cancel-hold', { detail: pressedKey }))
   endPress(message)
   voice.cancel()
 }
@@ -308,6 +375,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) inter
 let beforeKey: Operation | undefined
 window.addEventListener('keydown', e => {
   if (!e.isTrusted || !triggerKeys.has(e.key)) return
+  if (!project.modal.open && trial && (trialStopped() || (voice.busy && pressTimer === undefined))) {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    return
+  }
+  // An extra down without an up must not start another capture or move the extension target.
+  if (pressTimer !== undefined) {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (!e.repeat && e.key === pressedKey) cancelPress('重复按下，本次输入已取消。请先松开。')
+    return
+  }
   if (project.modal.open) {
     // Handle a project turn before the extension's document-level hit test.
     e.preventDefault()
@@ -344,64 +423,39 @@ document.addEventListener('keydown', e => {
   beginPress(e, text => {
     if (operation !== held || !valid()) return
     instruction.value = text
-    previewChange()
+    return previewChange(true)
   }, probe)
 })
-function beginPress(e: KeyboardEvent, accept: (text: string) => void, prompt: HTMLElement) {
+function beginPress(e: KeyboardEvent, accept: (text: string) => void | 'review', prompt: HTMLElement) {
   const key = pressedKey = e.key
   const started = e.timeStamp
-  prompt.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 30 秒）`
-  pressTimer = window.setTimeout(() => cancelPress('30 秒内未检测到松键，请检查侧键映射。'), 30_000)
+  // HID cannot signal an unplug. Bound stale F13 holds separately from normal mouse/F8 use.
+  const limit = key === 'F13' ? 10 : 30
+  pressDeadline = performance.now() + limit * 1000
+  eventDeadline = started + limit * 1000
+  prompt.textContent = `${key} 已按下 · 目标已锁定。先想好一句再说，松开结束（最长 ${limit} 秒）`
+  pressTimer = window.setTimeout(expirePress, limit * 1000)
   pressCountdown = window.setInterval(() => {
-    const remaining = Math.max(0, Math.ceil(30 - (performance.now() - started) / 1000))
+    const remaining = Math.max(0, Math.ceil((pressDeadline - performance.now()) / 1000))
     prompt.textContent = `${key} 已按下 · 还可说 ${remaining} 秒 · 松开结束`
   }, 1_000)
-  voice.start(accept, key, started)
+  // Bind the attempt at press time, even if a dialog opens or the target changes on cancel.
+  const target = project.modal.open ? undefined : selection?.target.id
+  let review = false
+  voice.start(text => { review = accept(text) === 'review' }, key, started, target ? timing => {
+    const plan = timing.outcome === 'filled' ? operation?.plan : undefined
+    const tops = plan?.change.kind === 'offset' ? ['post-01.read', 'post-02.read'].map(id =>
+      buttons().find(b => b.dataset.instance === id)?.offsetTop) : []
+    recordTurn(timing, target, instruction.value, review, plan,
+      tops[0] !== undefined && tops[1] !== undefined ? [tops[0], tops[1]] : undefined)
+  } : undefined)
 }
 document.addEventListener('keyup', e => {
   if (!e.isTrusted || e.key !== pressedKey || pressTimer === undefined) return
+  if (e.timeStamp >= eventDeadline || performance.now() >= pressDeadline) return expirePress()
   endPress(`${e.key} 已松开 · 可重新指向并按 F8 或 F13`)
   void voice.finish(e.timeStamp)
 })
-
-// Recent completed turns only. Keep raw speech, device IDs and draft text out of diagnostics.
-type Measurement = VoiceTiming & { exact: boolean; preview: boolean; article: '01' | '02' | null }
-const timings: Measurement[] = []
-function recordTiming({ key, readyMs, micMs, releaseMs, audioMs, generation }: VoiceTiming) {
-  if (project.modal.open) return
-  const exact = instruction.value.replace(/[，。！？、,.\s]/g, '') === '下移十二不对十六像素手机上别动'
-  const target = selection?.target.id
-  timings.push({
-    key, readyMs: Math.round(readyMs), micMs: Math.round(micMs), releaseMs: Math.round(releaseMs),
-    audioMs: Math.round(audioMs), generation, exact, preview: !!operation?.plan,
-    article: target === 'post-02.read' ? '02' : target === 'post-01.read' ? '01' : null,
-  })
-  if (timings.length > 20) timings.shift()
-  const median = (field: 'readyMs' | 'releaseMs') => {
-    const values = timings.map(t => t[field]).sort((a, b) => a - b)
-    return (values[Math.floor(values.length / 2)] + values[Math.floor((values.length - 1) / 2)]) / 2
-  }
-  get('timing').hidden = false
-  get('timing-count').textContent = String(timings.length)
-  get('timing-summary').textContent = `示例句命中 ${timings.filter(t => t.exact).length}/${timings.length} · 收音中位 ${median('readyMs')} ms · 回填中位 ${median('releaseMs')} ms`
-  const rows = timings.map(t => [t.key, t.readyMs, t.micMs, t.releaseMs, t.audioMs, t.generation ?? '-',
-    t.exact ? '是' : '否', t.preview ? '是' : '否'].join('  '))
-  get('timing-data').textContent = ['按键  收音  开麦  回填  音长  进程  命中  预览', ...rows].join('\n')
-}
-button('export-timing').onclick = () => {
-  const file = new Blob([JSON.stringify({ schema: 1, timings }, null, 2)], { type: 'application/json' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = 'heimdall-voice.json'
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
-button('clear-timing').onclick = () => {
-  timings.length = 0
-  get('timing-data').textContent = get('timing-summary').textContent = get('timing-count').textContent = ''
-  get<HTMLDetailsElement>('timing').open = false
-  get('timing').hidden = true
-}
 
 function viewport() {
   cancelPress()

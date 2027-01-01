@@ -1,7 +1,7 @@
 import { buttonRules, createBrief, type Brief } from './brief.js'
 
 export type Change =
-  | { kind: 'offset'; delta: number; withdrawn?: number }
+  | { kind: 'offset'; delta: number; withdrawn?: number; originalDelta?: number }
   | { kind: 'label'; value: string }
 
 export type Target = { id: string; name: string; label: string; top: number }
@@ -40,8 +40,14 @@ export function parse(input: string): Change {
   return move[3] ? { kind: 'offset', delta, withdrawn: sign * Number(move[2]) } : { kind: 'offset', delta }
 }
 
-export function plan(target: Target, input: string, brief: Brief = createBrief()): Plan {
-  const change = parse(input)
+export function plan(target: Target, input: string, brief: Brief = createBrief(), manualDelta?: number): Plan {
+  let change = parse(input)
+  if (manualDelta !== undefined) {
+    if (change.kind !== 'offset' || !Number.isInteger(manualDelta) || Math.sign(manualDelta) !== Math.sign(change.delta)) {
+      throw new Error('微调只能沿原方向改变距离。要换方向，请修改指令。')
+    }
+    if (manualDelta !== change.delta) change = { ...change, originalDelta: change.delta, delta: manualDelta }
+  }
   let scope: string
   let diff: string
   let preserve: string
@@ -64,4 +70,23 @@ export function plan(target: Target, input: string, brief: Brief = createBrief()
     '如需修改共享规则，请先说明影响并等我确认。'
   ].join('\n')
   return { target, change, scope, diff, draft }
+}
+
+// A perfectly grammatical prefix can be the first half of a spoken correction.
+// Keep the ordinary parser for typed or explicitly reviewed commands.
+export function needsVoiceReview(change: Change, input: string) {
+  return change.kind === 'offset' && (change.withdrawn === undefined ||
+    !/(?:手机上|手机端|移动端)(?:别动|不变|保持不变)[。！]?$/.test(input.replace(/[ \t]/g, '').trim()))
+}
+
+// Offer a visible edit only after a failed parse. Never use this to issue a plan.
+// Limit it to the two known opening errors, retaining a complete correction and scope.
+export function directionEdit(input: string) {
+  const prefix = /^下(?:一(?=十))?(?=[0-9一二三四五六七八九十])/.exec(input)?.[0]
+  if (!prefix) return
+  const edited = '下移' + input.slice(prefix.length)
+  try {
+    const change = parse(edited)
+    if (change.kind === 'offset' && !needsVoiceReview(change, edited)) return { prefix, edited }
+  } catch { /* More than the opening is unclear. Leave the entire sentence for manual review. */ }
 }

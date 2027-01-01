@@ -6,10 +6,13 @@ import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { serve } from '../scripts/serve.mjs'
+import { reportQuality, releaseAndCheckTurn, sampleInfo } from './asr-turn.mjs'
 
-test('合成中文 → 模拟扩展按键 → 真实本地转写 → 单实例预览', async t => {
+test('合成中文 → 模拟扩展按键 → 真实本地转写 → 预览或安全拒绝', async t => {
   const sample = resolve('dist/asr/demo.wav')
   assert.ok(existsSync(sample), '请按 workers/audio/README.md 生成合成语音样本')
+  const info = sampleInfo()
+  t.diagnostic('合成样本 PCM SHA-256 前 12 位 ' + info.id)
   const server = serve(0)
   t.after(() => server.close())
   await once(server, 'listening')
@@ -48,19 +51,11 @@ test('合成中文 → 模拟扩展按键 → 真实本地转写 → 单实例�
   await page.keyboard.down('F8')
   await page.waitForSelector('#level:visible', { timeout: 5000 })
   await buttons.first().hover()
-  await page.waitForTimeout(5100)
+  await page.waitForTimeout(Math.max(5100, info.ms + 300))
   assert.equal(posts, 0)
-  const start = performance.now()
-  await page.keyboard.up('F8')
-  await page.waitForFunction(() => document.querySelector('#voice-status').textContent.includes('已转写'), null, { timeout: 16000 })
-  t.diagnostic('松开至可编辑约 ' + Math.round(performance.now() - start) + ' ms（单次）')
-  assert.equal(await page.inputValue('#instruction'), '下移十二不对十六像素手机上别动')
-  assert.deepEqual(await buttons.evaluateAll(nodes => nodes.map(b => b.offsetTop)), [24, 40])
-  assert.match(await page.textContent('#feedback'), /撤回 12/)
-  assert.match(await page.textContent('#draft'), /post-02\.read/)
-  assert.doesNotMatch(await page.textContent('#draft'), /12|十二/)
-  assert.ok(await page.isEnabled('#copy'))
+  const text = await releaseAndCheckTurn(t, page)
   assert.equal(posts, 1)
   assert.deepEqual(await page.evaluate(() => window.copies), [])
   assert.deepEqual(errors, [])
+  await reportQuality(t, text, info.id)
 })

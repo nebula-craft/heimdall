@@ -13,13 +13,14 @@ FIRMWARE = Path(__file__).resolve().parents[1] / "hardware" / "pico" / "code.py"
 
 
 class PicoTest(unittest.TestCase):
-    def simulate(self, samples, *, fault=None, start=0):
-        # One sample per poll: True = closed switch, False = released, None = USB gone.
-        states = iter(samples)
+    def simulate(self, samples, *, fault=None, start=0, fail_sync_at=()):
+        # One sample per sleep: True = closed switch, False = released, None = USB gone.
+        # Keep the initial state through the three boot delays. Time 0 = first poll.
+        states = iter([samples[0]] * 3 + samples)
         runtime = SimpleNamespace()
         pin = SimpleNamespace()
         events = []
-        now = start
+        now = start - 1000
 
         def sleep(seconds):
             nonlocal now
@@ -40,10 +41,16 @@ class PicoTest(unittest.TestCase):
             if kind == fault:
                 raise OSError("HID fault")
 
+        def clear():
+            self.assertTrue(runtime.usb_connected)
+            events.append(("clear", now - start))
+            if now - start in fail_sync_at:
+                raise OSError("USB not ready")
+
         keyboard = SimpleNamespace(
             press=lambda key: send("down", key),
             release=lambda key: send("up", key),
-            release_all=lambda: events.append(("clear", now - start)),
+            release_all=clear,
         )
 
         def open_pin(gpio):
@@ -66,9 +73,29 @@ class PicoTest(unittest.TestCase):
             with self.assertRaises(OSError if fault else KeyboardInterrupt):
                 runpy.run_path(str(FIRMWARE), run_name="__main__")
         self.assertEqual((pin.direction, pin.pull), ("in", "up"))
-        self.assertEqual(events[0], ("clear", 0))
+        self.assertEqual(events[:4], [("clear", t) for t in (-1000, -900, -600, 0)])
         self.assertEqual(events[-1][0], "clear")  # Ctrl+C / exception exits neutral.
-        return events[1:-1], output.getvalue().splitlines()
+        return events[4:-1], output.getvalue().splitlines()
+
+    def test_optional_boot_leaves_drive_visible_only_for_grounded_gp2(self):
+        for maintenance in (True, False):
+            with self.subTest(maintenance=maintenance):
+                calls = []
+                pin = SimpleNamespace(value=not maintenance,
+                                      switch_to_input=lambda pull: calls.append(pull))
+
+                def open_pin(gpio):
+                    self.assertEqual(gpio, 2)
+                    return contextlib.nullcontext(pin)
+
+                modules = {
+                    "board": SimpleNamespace(GP2=2),
+                    "digitalio": SimpleNamespace(DigitalInOut=open_pin, Pull=SimpleNamespace(UP="up")),
+                    "storage": SimpleNamespace(disable_usb_drive=lambda: calls.append("hide")),
+                }
+                with patch.dict(sys.modules, modules):
+                    runpy.run_path(str(FIRMWARE.with_name("boot.py")))
+                self.assertEqual(calls, ["up"] if maintenance else ["up", "hide"])
 
     def test_boot_held_and_bouncing_does_not_press(self):
         events, _ = self.simulate([False] * 3 + [True] * 20 + [False] * 6 + [True] * 20)
@@ -101,10 +128,20 @@ class PicoTest(unittest.TestCase):
 
     def test_disconnect_while_held_reconnect_held_then_rearm(self):
         events, _ = self.simulate(
-            [False] * 10 + [True] * 10 + [None] * 2 + [True] * 20
+            [False] * 10 + [True] * 10 + [None] * 2 + [True] * (3 + 20)
             + [False] * 10 + [True] * 10 + [False] * 10
         )
-        self.assertEqual(events, [("down", 32), ("clear", 140), ("down", 212), ("up", 232)])
+        self.assertEqual(events, [("down", 32), ("clear", 140), ("clear", 240),
+                                  ("clear", 540), ("clear", 1140), ("down", 1212), ("up", 1232)])
+
+    def test_disconnect_mid_sync_restarts_neutral_reports_without_press(self):
+        events, _ = self.simulate([False] * 10 + [None, True, None] + [True] * 20)
+        self.assertEqual(events, [("clear", t) for t in (70, 220, 320, 620, 1220)])
+
+    def test_failed_final_report_retries_before_arming(self):
+        events, lines = self.simulate([True] * 20 + [False] * 10 + [True] * 10, fail_sync_at=(0,))
+        self.assertEqual(events, [("clear", t) for t in (0, 100, 400, 1000)] + [("down", 1066)])
+        self.assertEqual(sum("ready" in line for line in lines), 1)
 
     def test_interrupted_while_down_or_hid_raises(self):
         for fault in (None, "down", "up"):

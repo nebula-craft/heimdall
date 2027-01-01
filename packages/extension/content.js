@@ -6,7 +6,7 @@
   const GLOBAL_KEY = '__heimdallM01Probe'
   const TARGET_EVENT = 'heimdall:m01-target'
   const EXPECTED_INSTANCES = ['post-01.read', 'post-02.read']
-  const MAX_KEY_HOLD_MS = 30_000
+  const holdLimit = key => key === 'F13' ? 10 : 30
   const TRIGGER_KEYS = new Set(['F8', 'F13'])
 
   const globals = globalThis
@@ -125,12 +125,24 @@
     holdKey = event.key
     selectedHadProbeClass = selected.classList.contains(TARGET_CLASS)
     selected.classList.add(TARGET_CLASS)
+    const seconds = holdLimit(holdKey)
     holdTimer = setTimeout(() => {
-      resetForReselect(`30 秒内没有收到 ${holdKey} 松开事件，本次选择已取消。请重新选择。`)
-    }, MAX_KEY_HOLD_MS)
+      document.dispatchEvent(new CustomEvent('heimdall:m01-expired', { detail: holdKey }))
+      resetForReselect(`${seconds} 秒内没有收到 ${holdKey} 松开事件，本次选择已取消。请重新选择。`)
+    }, seconds * 1000)
     reportTarget(id)
     const label = node.textContent?.trim().replace(/\s+/g, ' ').slice(0, 100) || '无文字标签'
     announce(`已定位 ${id} · ${label}。目标已固定，${holdKey} 松开后可移动指针。`)
+  }
+
+  // The page can abandon a hold without a physical keyup (Esc, device loss,
+  // dialog switch). This event can only cancel a timer, never select or record.
+  function abandon(event) {
+    if (holdTimer === undefined || event.detail !== holdKey) return
+    clearTimeout(holdTimer)
+    holdTimer = undefined
+    holdKey = undefined
+    announce('本次按键已取消。请松开按键，再指向目标。')
   }
 
   function onKeyUp(event) {
@@ -172,6 +184,7 @@
     document.addEventListener('pointercancel', forgetPoint, capture)
     document.documentElement.addEventListener('pointerleave', forgetPoint, { signal })
     document.addEventListener('click', onPageSelection, capture)
+    document.addEventListener('heimdall:m01-cancel-hold', abandon, { signal })
     document.addEventListener('keydown', onKeyDown, capture)
     document.addEventListener('keyup', onKeyUp, capture)
     window.addEventListener('blur', stopForFocusLoss, { signal })

@@ -6,14 +6,17 @@ import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { serve } from '../scripts/serve.mjs'
+import { reportQuality, releaseAndCheckTurn, sampleInfo } from './asr-turn.mjs'
 
 const venv = resolve('dist/asr/venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
 const real = process.env.HEIMDALL_REAL_ASR === '1'
 const python = existsSync(venv) ? venv : process.platform === 'win32' ? 'python' : 'python3'
 
 test('6a/6c/6d · Chrome 编辑与失焦连续中止后，同一 Python 进程第三轮正常回填', {
-  timeout: 90_000,
+  timeout: 120_000,
 }, async t => {
+  const info = real ? sampleInfo() : null
+  t.diagnostic(real ? '真实模型 · 合成样本 PCM SHA-256 前 12 位 ' + info?.id : '真实 Python 管道与固定文本替身')
   const children = []
   const server = serve(0, {
     installed: () => true,
@@ -37,6 +40,17 @@ test('6a/6c/6d · Chrome 编辑与失焦连续中止后，同一 Python 进程�
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => {
+    // A virtual mic may feed silence for longer than a fixed 650 ms hold.
+    // Observe the same RMS gate as Press without retaining any audio.
+    window.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(...args) {
+        super(...args)
+        const meter = window.capture = { audible: 0 }
+        this.port.addEventListener('message', ({ data }) => {
+          if (data.rms > 0.005) meter.audible += data.pcm.length
+        })
+      }
+    }
     window.copies = 0
     Object.defineProperty(navigator, 'clipboard', { value: { writeText() { window.copies++ } } })
   })
@@ -54,13 +68,15 @@ test('6a/6c/6d · Chrome 编辑与失焦连续中止后，同一 Python 进程�
   }
   await check()
   const nodes = page.locator('article button')
-  async function record(ms) {
+  async function hold(ms) {
     await nodes.last().hover()
     await page.keyboard.down('F8')
     await page.waitForSelector('#level:visible', { timeout: 5000 })
     await nodes.first().hover()
-    await page.waitForTimeout(ms)
-    await page.keyboard.up('F8')
+    if (ms) await page.waitForTimeout(ms)
+    await page.waitForFunction(() => window.capture?.audible >= 1600, null, {
+      timeout: Math.max(5000, info?.ms ?? 0),
+    })
   }
   for (const cancel of [
     () => page.fill('#instruction', '保留人工修改'),
@@ -73,9 +89,15 @@ test('6a/6c/6d · Chrome 编辑与失焦连续中止后，同一 Python 进程�
       assert.equal(req.method, 'POST')
       res.once('close', () => closed.resolve(res.writableFinished))
     })
-    await record(650)
-    await page.waitForSelector('#voice-status:text("正在本机转写")')
+    await hold(650)
+    const posted = page.waitForRequest(req => req.method() === 'POST' &&
+      req.url() === origin + '/api/voice', { timeout: 5000 })
+    await page.keyboard.up('F8')
+    const request = await posted
+    assert.ok(request.postDataBuffer().length >= 3200)
+    assert.match(await page.textContent('#voice-status'), /正在本机转写/)
     await t.waitFor(() => assert.ok(worker.stdout.readableLength > 0), { timeout: 12000 })
+    t.diagnostic('已确认收到非静音帧、发起 POST 并取得待丢弃的进程回包')
     await cancel()
     assert.equal(await closed.promise, false)
     const drained = once(worker.stdout, 'data')
@@ -86,19 +108,16 @@ test('6a/6c/6d · Chrome 编辑与失焦连续中止后，同一 Python 进程�
     assert.equal(await page.textContent('#draft'), '')
     assert.ok(await page.isDisabled('#copy'))
   }
-  await record(real ? 5400 : 650)
-  await page.waitForSelector('#copy:enabled', { timeout: 16000 })
+  await hold(real ? Math.max(5400, info.ms + 300) : 650)
+  const text = await releaseAndCheckTurn(t, page, 2)
   await check()
-  assert.equal(await page.inputValue('#instruction'), '下移十二不对十六像素手机上别动')
-  assert.deepEqual(await nodes.evaluateAll(items => items.map(b => b.offsetTop)), [24, 40])
-  assert.equal(await page.textContent('#timing-count'), '1')
   assert.equal(await page.evaluate(() => window.copies), 0)
   assert.deepEqual(errors, [])
-  t.diagnostic(real ? '真实模型与合成 WAV' : '真实 Python 管道与固定文本替身')
-  t.diagnostic((await page.textContent('#timing-data')).split('\n').at(-1))
   const exited = once(worker, 'close')
   server.close()
   server.closeAllConnections()
   const [code] = await exited
   assert.equal(code, 0)
+  t.diagnostic('连续两次中止后服务已恢复，始终复用同一进程，关闭时正常退出')
+  await reportQuality(t, text, info?.id)
 })

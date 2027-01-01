@@ -135,3 +135,22 @@ dialog p { color:#4c605a; font-size:13px }
   .path { display:none }
   dialog { padding:18px }
 }
+#edit-direction { margin-top:8px; padding:5px 10px; font-size:13px; color:var(--green) }
+#adjust:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; margin:9px 0 }
+#adjust button { min-height:32px; padding:5px 9px; font-size:13px }
+#adjust button:enabled { color:var(--green) }
+#trial { margin-bottom:16px; padding:12px 18px; background:#fff; border-radius:9px; border-left:4px solid var(--green) }
+#trial:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px }
+#trial-progress { color:var(--green); font-size:13px }
+#trial-phrase { margin:3px 0; font-weight:600; font-size:17px }
+#trial-note { font-size:13px; color:#465651 }
+#trial-export { flex:none; font-size:13px; padding:6px 10px }
+#trial.alert { border-color:#ac3619 }
+#trial.alert #trial-progress { color:#ac3619 }
+
+@media(min-width:960px) {
+  #trial:not([hidden]) ~ .paper .cover { aspect-ratio:auto; padding-block:18px }
+  #trial:not([hidden]) ~ .paper h1 { font-size:34px; margin-block:4px }
+  #trial:not([hidden]) ~ .paper .entries { padding-block:16px 6px }
+  #trial:not([hidden]) ~ .paper article { min-height:120px; padding-bottom:16px }
+}

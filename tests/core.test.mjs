@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { plan, parse } from '../dist/packages/core/change.js'
+import { plan, parse, needsVoiceReview, directionEdit } from '../dist/packages/core/change.js'
 import {
   approveOperation,
   createOperation,
@@ -69,4 +69,41 @@ test('中文转写只转换完整位移数词，不丢改口和范围，也不�
   for (const input of ['下移一六', '下移十6', '下移二十十', '别下移十六', '下移十二十六像素', '下移十六手机也动', '全部下移十六']) {
     assert.throws(() => plan(first, input), Error, input)
   }
+})
+
+test('语音遇到合法半句等待人工复核，文字仍可显式预览', () => {
+  for (const text of ['下移十二', '下移十二不对十', '下移十六像素', '下移十六像素手机上别动', '下移十二不对十六像素']) {
+    const { change } = plan(first, text)
+    assert.ok(needsVoiceReview(change, text), text)
+  }
+  for (const text of ['下移十二不对十六像素手机上别动', '向下移动十二，不对，十六像素，手机上别动。']) {
+    const { change } = plan(first, text)
+    assert.equal(needsVoiceReview(change, text), false)
+    assert.deepEqual(change, { kind: 'offset', delta: 16, withdrawn: 12 })
+  }
+})
+
+test('方向编辑只建议改开头，不补数字、改口或否定，也不放行原话', () => {
+  for (const prefix of ['下', '下一']) {
+    const suffix = '十二不对十六像素手机上别动'
+    assert.throws(() => plan(first, prefix + suffix))
+    assert.deepEqual(directionEdit(prefix + suffix), { prefix, edited: '下移' + suffix })
+  }
+  assert.deepEqual(directionEdit('下八不对十一像素手机上别动'), {
+    prefix: '下', edited: '下移八不对十一像素手机上别动',
+  })
+  for (const text of ['下十二对十六像素手机上别动', '下十二不对十六像素', '下十二不对十六像素手机上动',
+    '上十二不对十六像素手机上别动', '下一十二不对十六像素手机上别动，然后发送']) {
+    assert.equal(directionEdit(text), undefined)
+  }
+})
+
+test('间距微调只接受原方向整数，撤回值留在记录里，不写进草稿', () => {
+  const text = '下移十二不对十六像素手机上别动'
+  const adjusted = plan(first, text, undefined, 17)
+  assert.deepEqual(adjusted.change, { kind: 'offset', delta: 17, originalDelta: 16, withdrawn: 12 })
+  assert.match(adjusted.draft, /24 → 41 px/)
+  assert.doesNotMatch(adjusted.draft, /12|16|40/)
+  for (const n of [0, -1, 33, NaN, 2.5]) assert.throws(() => plan(first, text, undefined, n))
+  assert.throws(() => plan(first, '改成“继续阅读”', undefined, 1))
 })

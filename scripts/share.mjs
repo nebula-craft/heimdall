@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 const root = new URL('../', import.meta.url)
 const read = path => readFile(new URL(path, root), 'utf8')
-const [html, css, svg, app, core, operation, voice, brief, project] = await Promise.all([
+const [html, css, svg, app, core, operation, voice, brief, project, turns] = await Promise.all([
   read('demo/blog/index.html'),
   read('demo/blog/style.css'),
   read('demo/blog/landscape.svg'),
@@ -12,6 +12,7 @@ const [html, css, svg, app, core, operation, voice, brief, project] = await Prom
   read('dist/packages/audio/voice.js'),
   read('dist/packages/core/brief.js'),
   read('dist/demo/blog/project.js'),
+  read('dist/demo/blog/turns.js'),
 ])
 
 function replaceOnce(source, marker, replacement) {
@@ -31,6 +32,8 @@ const coreUrl = dataUrl('text/javascript', replaceOnce(core, "'./brief.js'", `'$
 const operationSource = replaceOnce(operation, "'./change.js'", `'${coreUrl}'`)
 const operationUrl = dataUrl('text/javascript', operationSource)
 let script = replaceOnce(app, "'../../packages/core/brief.js'", `'${briefUrl}'`)
+script = replaceOnce(script, "'../../packages/core/change.js'", `'${coreUrl}'`)
+script = replaceOnce(script, "'./turns.js'", `'${dataUrl('text/javascript', turns)}'`)
 script = replaceOnce(script, "'./project.js'", `'${dataUrl('text/javascript', projectSource)}'`)
 script = replaceOnce(script, "'../../packages/core/operation.js'", `'${operationUrl}'`)
 

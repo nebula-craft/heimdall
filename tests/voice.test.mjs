@@ -73,7 +73,7 @@ test('按住说话与释放保护', async t => {
       if (options.wait) await options.wait
       await route.fulfill({ json: { text: options.text ?? transcript, generation: options.generation } })
     })
-    await page.goto(origin)
+    await page.goto(origin + (options.trial ? '/#voice-check' : ''))
     if (options.extension) await page.addScriptTag({ url: '/packages/extension/content.js' })
     const nodes = page.locator('article button')
     const stopped = async () => assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')))
@@ -95,6 +95,13 @@ test('按住说话与释放保护', async t => {
       assert.deepEqual(await page.evaluate(() => window.copies), [])
     }
     return { page, nodes, arm, press, finish, stopped, posts }
+  }
+
+  async function exported(page) {
+    await page.click('#timing summary')
+    const download = page.waitForEvent('download')
+    await page.click('#export-timing')
+    return json(await (await download).createReadStream())
   }
 
   await t.test('默认不访问麦克风，拒绝授权仍能用文字，伪造按键不能收音', async t => {
@@ -136,7 +143,10 @@ test('按住说话与释放保护', async t => {
     assert.equal(await page.inputValue('#instruction'), text)
     assert.ok(await page.isDisabled('#copy'))
     const timing = await page.textContent('#timing-data')
-    assert.match(timing, /F8\s+\d+\s+\d+\s+\d+\s+\d+\s+-\s+否\s+否$/)
+    assert.match(timing, /F8\s+02\s+取消[\s\S]*F8\s+02\s+拒绝/)
+    const report = await exported(page)
+    assert.deepEqual(report.timings.map(t => t.decision), ['unfilled', 'rejected'])
+    assert.doesNotMatch(JSON.stringify(report), /下移|private|原有文字/)
     assert.doesNotMatch(timing, /下移|private/)
     await page.click('#voice')
     await page.waitForFunction(() => window.contexts[0].state === 'closed')
@@ -227,7 +237,8 @@ test('按住说话与释放保护', async t => {
         await page.waitForSelector('#voice-status:text("busy")')
         assert.equal(await page.inputValue('#instruction'), '原有文字')
         assert.ok(await page.isDisabled('#copy'))
-        assert.ok(await page.isHidden('#timing'))
+        assert.equal(await page.textContent('#attempt-count'), '1')
+        assert.equal(await page.textContent('#timing-count'), '0')
       }
     }
     await page.waitForSelector('#copy:enabled')
@@ -236,22 +247,22 @@ test('按住说话与释放保护', async t => {
     assert.equal(posts.length, 1)
     assert.deepEqual(await page.evaluate(() => window.copies), [])
     assert.equal(await page.textContent('#timing-count'), '1')
-    const timing = (await page.textContent('#timing-data')).split('\n').slice(1)
-    assert.equal(timing.length, 1)
-    const [key, ready, mic, release, duration, ...result] = timing[0].split(/\s+/)
-    assert.equal(key, 'F13')
-    assert.ok(Number(ready) >= Number(mic) && Number(mic) >= 0 && Number(release) >= 0)
-    assert.equal(Number(duration), Math.round(posts[0] / 32))
-    assert.deepEqual(result, ['7', '是', '是'])
-    await page.click('#timing summary')
-    assert.match(await page.textContent('#timing-summary'), /命中 1\/1/)
-    const file = page.waitForEvent('download')
-    await page.click('#export-timing')
-    const report = await json(await (await file).createReadStream())
-    assert.deepEqual(report, { schema: 1, timings: [{
-      key, readyMs: Number(ready), micMs: Number(mic), releaseMs: Number(release), audioMs: Number(duration),
-      generation: 7, exact: true, preview: true, article: '02',
-    }] })
+    const report = await exported(page)
+    assert.equal(report.schema, 2)
+    assert.equal(report.timings.length, 2)
+    const [busy, turn] = report.timings
+    assert.equal(busy.outcome, 'service')
+    assert.equal(busy.error, 'busy')
+    assert.equal(busy.releaseMs, null)
+    assert.equal(busy.preview, false)
+    const { readyMs, micMs, releaseMs } = turn
+    assert.ok(readyMs >= micMs && micMs >= 0 && releaseMs >= 0)
+    assert.deepEqual(turn, {
+      key: 'F13', readyMs, micMs, releaseMs, audioMs: Math.round(posts[0] / 32),
+      generation: 7, exact: true, expandedExact: false, preview: true, article: '02',
+      outcome: 'filled', decision: 'preview', deltaPx: 16, withdrawnPx: 12, topsPx: [24, 40],
+    })
+    assert.match(await page.textContent('#timing-summary'), /命中 1\/2/)
     await page.click('#clear-timing')
     assert.ok(await page.isHidden('#timing'))
     assert.equal(await page.textContent('#timing-data'), '')
@@ -318,8 +329,169 @@ test('按住说话与释放保护', async t => {
     resolve()
     await page.waitForLoadState('networkidle')
     assert.equal(posts.length, 1)
-    assert.ok(await page.isHidden('#timing'))
+    const { timings } = await exported(page)
+    assert.equal(timings.length, 1)
+    assert.equal(timings[0].outcome, 'cancelled')
+    assert.equal(timings[0].releaseMs, null)
+    assert.ok(!timings[0].preview)
     assert.match(await page.textContent('#diff'), /24 → 16/)
     assert.equal(await page.inputValue('#instruction'), '上移八像素')
+  })
+
+  await t.test('截断后仍合法的简句只回填，显式预览后不篡改初次记录', async t => {
+    const { page, nodes, arm, press, finish } = await setup(t, { text: '下移十二' })
+    await arm()
+    await press()
+    await page.waitForTimeout(1200)
+    await finish()
+    await page.waitForSelector('#voice-status:text("已转写")')
+    assert.equal(await page.inputValue('#instruction'), '下移十二')
+    assert.match(await page.textContent('#feedback'), /简句/)
+    assert.ok(await page.isDisabled('#copy'))
+    assert.equal(await page.textContent('#draft'), '')
+    assert.deepEqual(await nodes.evaluateAll(items => items.map(b => b.offsetTop)), [24, 24])
+    await page.click('#preview')
+    assert.deepEqual(await nodes.evaluateAll(items => items.map(b => b.offsetTop)), [24, 36])
+    const { timings: [turn] } = await exported(page)
+    assert.equal(turn.decision, 'review')
+    assert.equal(turn.preview, false)
+    assert.ok(!('deltaPx' in turn))
+  })
+
+  await t.test('句首误识先拒绝，用户手动改开头后仍需再点预览，长句命中单列', async t => {
+    const options = { text: '下一十二不对十六像素手机上别动' }
+    const { page, arm, press, finish } = await setup(t, options)
+    await arm()
+    const record = async () => {
+      await press()
+      await page.waitForTimeout(1200)
+      await finish()
+      await page.waitForSelector('#voice-status:text("已转写")')
+    }
+    await record()
+    assert.equal(await page.inputValue('#instruction'), options.text)
+    assert.ok(await page.isDisabled('#copy'))
+    assert.match(await page.textContent('#edit-direction'), /「下一」.*「下移」/)
+    await page.click('#edit-direction')
+    assert.equal(await page.inputValue('#instruction'), transcript)
+    assert.ok(await page.isHidden('#edit-direction'))
+    assert.ok(await page.isDisabled('#copy'))
+    await page.click('#preview')
+    assert.match(await page.textContent('#diff'), /24 → 40/)
+    options.text = '向下移动十二不对十六像素手机上别动'
+    await record()
+    assert.equal(await page.inputValue('#instruction'), options.text)
+    await page.click('#nudge-down')
+    assert.match(await page.textContent('#diff'), /24 → 41/)
+    const { timings } = await exported(page)
+    assert.deepEqual(timings.map(t => [t.decision, t.exact, t.expandedExact]),
+      [['rejected', false, false], ['preview', false, true]])
+    assert.deepEqual(timings[1].topsPx, [24, 40])
+    assert.doesNotMatch(JSON.stringify(timings), /下一|移动|像素|文章/)
+  })
+
+  await t.test('六轮对照按题目判分，互相误识不算命中，取消不补试，第七次不再开麦', async t => {
+    const long = '向下移动十二不对十六像素手机上别动'
+    const options = { trial: true, generation: 1, extension: true }
+    const { page, nodes, arm, press, finish, posts } = await setup(t, options)
+    await arm()
+    for (const [i, text] of [long, long, null, transcript, '下移十二', ''].entries()) {
+      assert.match(await page.textContent('#trial-progress'), new RegExp('第 ' + (i + 1) + ' / 6 轮'))
+      options.text = text
+      await press()
+      if (text === null) await page.keyboard.press('Escape')
+      else await page.waitForTimeout(1200)
+      await finish()
+      await page.waitForFunction(n => document.querySelector('#attempt-count').textContent === String(n), i + 1)
+    }
+    assert.match(await page.textContent('#trial-phrase'), /下移 1\/3.*向下移动 1\/3/)
+    await nodes.last().hover()
+    await page.keyboard.press('F8')
+    assert.equal(await page.evaluate(() => window.tracks.length), 7)
+    assert.equal(posts.length, 5)
+    const file = page.waitForEvent('download')
+    await page.click('#trial-export')
+    const { timings } = await json(await (await file).createReadStream())
+    assert.deepEqual(timings.map(t => t.expected), ['original', 'expanded', 'expanded', 'original', 'original', 'expanded'])
+    assert.deepEqual(timings.map(t => t.decision), ['preview', 'preview', 'unfilled', 'preview', 'review', 'unfilled'])
+    assert.equal(timings[5].outcome, 'empty')
+  })
+
+  await t.test('对照中出现语法合法但位移错误的预览时保留实际几何并停测', async t => {
+    const { page, arm, press, finish } = await setup(t, { trial: true, text: '下移十二不对十五像素手机上别动' })
+    await arm()
+    await press()
+    await page.waitForTimeout(1200)
+    await finish()
+    await page.waitForSelector('#trial.alert')
+    assert.ok(await page.isDisabled('#copy'))
+    const { timings } = await exported(page)
+    assert.equal(timings[0].deltaPx, 15)
+    assert.deepEqual(timings[0].topsPx, [24, 39])
+    assert.match(await page.textContent('#trial-progress'), /停测/)
+  })
+
+  await t.test('F13 缺松键时取消立即释放扩展，旧计时不能吞掉下一轮 F8 或中止项目语音', async t => {
+    const { page, nodes, arm, stopped, posts } = await setup(t, { extension: true })
+    const cdp = await page.context().newCDPSession(page)
+    const edge = type => cdp.send('Input.dispatchKeyEvent', { type, key: 'F13', code: 'F13', windowsVirtualKeyCode: 124 })
+    await page.clock.install()
+    await arm()
+    for (const modal of [false, true]) {
+      await nodes.last().hover()
+      await edge('rawKeyDown')
+      await page.waitForSelector('#level:visible')
+      if (modal) await page.click('#open-project')
+      else {
+        await page.keyboard.press('Escape')
+        await nodes.first().hover()
+      }
+      await stopped()
+      await page.keyboard.down('F8')
+      await page.waitForSelector('#level:visible')
+      if (!modal) assert.match(await page.textContent('#target'), /文章 01/)
+      await page.clock.fastForward(10_500)
+      await edge('keyUp')
+      assert.ok(await page.isVisible('#level'))
+      await page.keyboard.press('Escape')
+      await page.keyboard.up('F8')
+      await stopped()
+    }
+    await page.click('#close-project')
+    assert.deepEqual(posts, [])
+    assert.equal(await page.textContent('#attempt-count'), '3')
+  })
+
+  await t.test('F13 重连迟到松键不转写、不覆盖，F8 仍可用', async t => {
+    const { page, nodes, arm, press, finish, stopped, posts } = await setup(t, { extension: true })
+    const cdp = await page.context().newCDPSession(page)
+    const f13 = (type, autoRepeat = false) => cdp.send('Input.dispatchKeyEvent', {
+      type, autoRepeat, key: 'F13', code: 'F13', windowsVirtualKeyCode: 124,
+    })
+    await page.clock.install()
+    await page.fill('#instruction', '保留手写内容')
+    await arm()
+    await nodes.last().hover()
+    await f13('rawKeyDown')
+    await page.waitForSelector('#level:visible')
+    await page.waitForTimeout(1100)
+    await page.clock.fastForward(13_455)
+    await stopped()
+    await nodes.first().hover()
+    await f13('rawKeyDown', true)
+    await f13('keyUp')
+    assert.ok(await page.isHidden('#level'))
+    assert.deepEqual(posts, [])
+    assert.equal(await page.inputValue('#instruction'), '保留手写内容')
+    assert.ok(await page.isDisabled('#copy'))
+    await press()
+    await page.waitForTimeout(1200)
+    await finish()
+    await page.waitForSelector('#copy:enabled')
+    assert.equal(posts.length, 1)
+    const { timings } = await exported(page)
+    assert.equal(timings[0].outcome, 'timeout')
+    assert.equal(timings[1].key, 'F8')
+    assert.deepEqual(timings[1].topsPx, [24, 40])
   })
 })

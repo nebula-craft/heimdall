@@ -41,6 +41,9 @@ def cases(signal):
     # Negative controls. These have deliberately lost information.
     yield "cut-250ms", signal[RATE // 4:]
     yield "cut-500ms", signal[RATE // 2:]
+    # Early releases can leave a valid but unintended command, even after a pause.
+    for ms in (1100, 1200, 2300, 2500):
+        yield f"prefix-{ms}ms", signal[:ms * RATE // 1000]
     yield "silence", np.zeros(RATE)
 
 
