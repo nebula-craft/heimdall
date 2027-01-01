@@ -2,15 +2,15 @@
 
 **指给 AI 看，说出怎么改，由你决定改到哪里。**
 
-**[检查点 3 演示说明](docs/checkpoint-3.md) · [看 55 秒演示](docs/checkpoint-2.md) · [下载离线 HTML](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [本机语音版](workers/audio/README.md)**
+**[看完整演示 · 2 分 16 秒](docs/checkpoint-3.md) · [下载离线互动版](https://github.com/nebula-craft/heimdall/releases/download/checkpoint-3/Heimdall-demo.html) · [本机语音版](workers/audio/README.md) · [0.5.0 验收记录](docs/software-checks.md#v050)**
 
 用编程助手做网页时，两个按钮都写着「阅读全文」。想改第二个，常常得先解释位置，再强调手机上别动。Heimdall 让你指着按钮按住 F8、F13 或映射好的鼠标侧键，说「下移十二，不对，十六像素，手机上别动」。松开后，本机中文识别把原话放进可编辑的指令框。页面只预览第二个按钮，距顶部从 24 变为 40 px。你可以按住对比、撤销，或确认复制一份带实例编号和约束的草稿。当前不会写入宿主、发送消息或修改源码。
 
-**0.4.0 支持逐像素微调。** 位移预览后，在「修改范围」里上移或下移 1 px，草稿同步更新，可还原指令值。语音简句或缺少手机端限制时先核对，再点「预览修改」。遇到特定的「下一」「下」句首误识，用户可以手动改开头，页面不会自动补字执行。[Windows 文件复核](docs/windows-2027-01-01.md)说明了为什么要保留截尾和失败轮。
+**0.5.0 可以直接核对「手机上别动」。** 选文章 02，点「试用改口」，手动微调或还原，再点「核对桌面与手机」。页面用同一套样式在 960 px 和 390 px 视口渲染并测量两处按钮。复制前还会复核当前页面的间距和文案。语音位移简句先等人核对，已知的「下一」「下」误识可自行改开头，系统不会猜测丢失的否定词。
 
-**项目要求** 打开右上角面板，查看最初的项目原话，试说或输入“播放器也做了吧，放在右下角”。确认后项目草稿保留米白背景和框架限制，旧按钮预览失效。可试框架冲突、撤销或单独复制项目草稿。初始要求取自示例，只在当前页面保存，刷新或重置后回到第一版。
+**试试中途改主意。** 打开右上角「项目要求」，恢复播放器后再说“背景用黑色，不对，改成浅蓝色”，然后说“播放器移到左下角”。每句单独确认，上一轮的颜色、播放器状态和框架限制按项保留。也可说“播放器先别做”。支持查看原话、冲突拦截、清空补充和逐步撤销。文章区可预览五种背景色，播放器只记入草稿。初始项目来自示例，刷新或重置后回到第一版。
 
-当前只支持带实例标识的示例博客、有限的垂直位移句式、带引号的按钮文案和播放器补充。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。55 秒旧视频使用合成音频。0.3.0 的 [Windows 复测](docs/windows-2027-01-01.md)中，连续取消后持续 503 未复现。内置麦原定三次里，A 命中 3/3，B 命中 1/3。蓝牙麦本轮未测。Pico H 通过前五组台架，按住拔插仍有事件错配。**本轮真人语音请用 F8 或映射好的侧键，实体 Pico 先关麦测试。**
+当前只支持带实例标识的示例博客、有限的垂直位移句式、带引号的按钮文案、项目背景和播放器补充。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。本轮视频使用两段合成输入、真实本机模型与隔离剪贴板，剪辑后配无声字幕。0.3.0 的 [Windows 复测](docs/windows-2027-01-01.md)中，连续取消后持续 503 未复现。内置麦原定三次里，A 命中 3/3，B 命中 1/3。蓝牙麦本轮未测。Pico H 通过前五组台架，按住拔插仍有事件错配。**本轮真人语音请用 F8 或映射好的侧键，实体 Pico 先关麦测试。**
 
 ## 立刻体验
 
@@ -27,13 +27,17 @@ npm run dev
 
 ## 队友测试入口
 
-**[0.4.0 队友复测单 · Windows、六轮读句与 Pico](docs/next-test.md)** · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
+**[0.5.0 队友复测单 · Windows、六轮读句与 Pico](docs/next-test.md)** · [离线复核 JSON](docs/review.md) · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
 
 [软件开工手册与十日任务](docs/software-start.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
 [DSH 接口核查](docs/dsh-compatibility.md) · [内存草稿保护测试](docs/draft-probe.md)
 
-## 早期插件方案与长期目标
+[Windows 0.4.0 自动回归](docs/windows-0.4.0-2027-01-01.md)已由队友完成。两次已知合成音频误识仍计未命中。0.5.0 的松键音频修复和新交互尚待原机复测。
+
+<details>
+<summary>早期插件方案与长期目标（尚未接入真实宿主）</summary>
+
 
 Heimdall 是面向编程 Agent 的语音交互插件，首个适配目标是 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)。它结合停顿、语气线索、转写和任务状态，把口述整理成可修改的需求卡。任务开始后，用户可以只补一句，预览哪些要求变了、哪些约束还在，再决定是否交给 Agent。
 
@@ -123,3 +127,5 @@ Heimdall 要验证一个更具体的问题。**当用户连续改两次主意，
 建议先让[验收样例](docs/acceptance-cases.json)中的两轮口述在纯文本环境下跑通，同时验证 DSH 是否能可靠识别当前任务并回传消息状态。随后接入麦克风和声学策略。
 
 [打开 MVP 开发方案](docs/mvp-and-competition.md)，查看各功能的实现步骤、接口约定、开源许可、失败处理、分工、测试门槛和演示脚本。
+
+</details>
