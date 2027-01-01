@@ -27,7 +27,7 @@ npm run dev
 
 ## 队友测试入口
 
-**[0.5.0 队友复测单 · Windows、六轮读句与 Pico](docs/next-test.md)** · [离线复核 JSON](docs/review.md) · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
+**[0.5.0 队友复测单 · Windows、六轮读句与 Pico](docs/next-test.md)** · [离线复核 JSON](docs/review.md) · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [可拆按键座与断电试配](docs/3d-printing.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
 
 [软件开工手册与十日任务](docs/software-start.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
