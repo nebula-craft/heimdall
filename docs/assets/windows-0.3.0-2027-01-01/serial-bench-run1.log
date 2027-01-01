@@ -1,0 +1,104 @@
+[15:21:31.474] === pyserial logger started -> C:\Users\nebula-craft\Desktop\programs\nexus_hackthon\m01-0.3.0\pico-kit\serial-live.log (no-reset=False) ===
+[15:21:31.551] [connected COM3] monitoring...
+[15:21:32.456] ]0;🐍code.py 11.0.1\Traceback (most recent call last):
+[15:21:32.456] File "code.py", line 60, in <module>
+[15:21:32.456] File "code.py", line 49, in poll
+[15:21:32.456] KeyboardInterrupt:
+[15:21:32.456] ]0;🐍Done 11.0.1\
+[15:21:32.456] Code done running.
+[15:21:32.456] [2K[0GAuto-reload is on. Simply save files over USB to run them or enter REPL to disable.
+[15:21:32.456] Press any key to enter the REPL. Use CTRL-D to reload.
+[15:21:32.464] soft reboot
+[15:21:32.464] [2K[0Gcode.py output:
+[15:21:32.464] ]0;🐍code.py 11.0.1\Heimdall F13 ready; release the button before starting.
+[15:22:01.262] F13 down
+[15:22:01.869] F13 up
+[15:22:03.105] F13 down
+[15:22:03.718] F13 up
+[15:22:04.640] F13 down
+[15:22:04.949] F13 up
+[15:23:16.122] F13 down
+[15:23:16.422] F13 up
+[15:23:17.340] F13 down
+[15:23:17.642] F13 up
+[15:24:03.742] F13 down
+[15:24:04.042] F13 up
+[15:24:04.965] F13 down
+[15:24:05.574] F13 up
+[15:24:06.501] F13 down
+[15:24:06.801] F13 up
+[15:24:07.742] F13 down
+[15:24:08.356] F13 up
+[15:24:09.265] F13 down
+[15:24:09.571] F13 up
+[15:24:10.488] F13 down
+[15:24:10.797] F13 up
+[15:24:11.730] F13 down
+[15:24:12.038] F13 up
+[15:24:12.955] F13 down
+[15:24:13.276] F13 up
+[15:24:14.205] F13 down
+[15:24:14.507] F13 up
+[15:24:15.441] F13 down
+[15:24:15.755] F13 up
+[15:24:28.014] F13 down
+[15:24:29.234] F13 up
+[15:24:30.138] F13 down
+[15:24:31.374] F13 up
+[15:24:32.599] F13 down
+[15:24:33.811] F13 up
+[15:24:35.031] F13 down
+[15:24:36.252] F13 up
+[15:24:37.166] F13 down
+[15:24:38.403] F13 up
+[15:24:46.698] F13 down
+[15:24:47.000] F13 up
+[15:24:47.000] F13 down
+[15:24:47.312] F13 up
+[15:24:47.312] F13 down
+[15:24:47.626] F13 up
+[15:24:47.626] F13 down
+[15:24:47.933] F13 up
+[15:24:47.933] F13 down
+[15:24:48.245] F13 up
+[15:24:48.245] F13 down
+[15:24:48.558] F13 up
+[15:24:48.558] F13 down
+[15:24:48.867] F13 up
+[15:24:49.474] F13 down
+[15:24:49.474] F13 up
+[15:24:49.783] F13 down
+[15:24:49.783] F13 up
+[15:24:50.084] F13 down
+[15:24:50.084] F13 up
+[15:24:50.385] F13 down
+[15:24:50.696] F13 up
+[15:24:50.696] F13 down
+[15:24:51.001] F13 up
+[15:24:51.001] F13 down
+[15:24:51.315] F13 up
+[15:24:51.616] F13 down
+[15:24:51.616] F13 up
+[15:24:51.926] F13 down
+[15:24:52.233] F13 up
+[15:24:52.233] F13 down
+[15:24:52.542] F13 up
+[15:24:52.856] F13 down
+[15:24:52.856] F13 up
+[15:24:53.173] F13 down
+[15:24:53.482] F13 up
+[15:24:53.797] F13 down
+[15:24:53.797] F13 up
+[15:24:54.106] F13 down
+[15:24:54.414] F13 up
+[15:25:41.518] F13 down
+[15:26:11.294] F13 timeout release; release the button before another press
+[15:26:13.739] F13 down
+[15:26:14.042] F13 up
+[15:27:21.132] F13 down
+[15:27:25.955] [disconnected from COM3] ClearCommError failed (PermissionError(13, '设备不识别此命令。', None, 22)); waiting for re-plug...
+[15:27:35.490] [connected COM3] monitoring...
+[15:27:43.795] ]0;🐍code.py 11.0.1\F13 down
+[15:27:44.102] F13 up
+[15:30:27.787] ]0;🐍Done 11.0.1\
+[15:30:27.787] Code stopped by auto-reload. Reloading soon.

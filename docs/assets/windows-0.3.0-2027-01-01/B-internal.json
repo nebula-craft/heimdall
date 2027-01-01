@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "timings": [
+    {
+      "key": "F8",
+      "readyMs": 163,
+      "micMs": 158,
+      "releaseMs": 360,
+      "audioMs": 6024,
+      "generation": 1,
+      "exact": false,
+      "preview": false,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 175,
+      "micMs": 173,
+      "releaseMs": 301,
+      "audioMs": 4984,
+      "generation": 1,
+      "exact": true,
+      "preview": true,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 164,
+      "micMs": 153,
+      "releaseMs": 107,
+      "audioMs": 904,
+      "generation": 1,
+      "exact": false,
+      "preview": false,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 153,
+      "micMs": 149,
+      "releaseMs": 202,
+      "audioMs": 3112,
+      "generation": 1,
+      "exact": false,
+      "preview": false,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 166,
+      "micMs": 163,
+      "releaseMs": 188,
+      "audioMs": 2496,
+      "generation": 1,
+      "exact": false,
+      "preview": true,
+      "article": "02"
+    }
+  ],
+  "note": "B (同学A) 内置麦共5轮：前3轮#4-#6为原定首轮3次(命中1/3)，后2轮#7-#8为补试，全部如实保留。"
+}

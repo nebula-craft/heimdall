@@ -176,6 +176,21 @@ macOS 26.6.2 arm64，Node.js 24.21.0，npm 11.19.0，Chrome 159.0.8154.113。已
 
 **干净复装**　从 `git archive a6b752a` 解包至新目录，按锁文件执行 `npm ci --ignore-scripts` 和 `npm run check -- --no-model` 通过。重新生成的 HTML 与仓库版本逐字节一致。另用本机系统语音重新生成两段 WAV，复用原离线识别环境直接解码均命中。第一段新 PCM 标识 `7895ff8b6034` 与原样本不同，压力对照仍按原样本标识记录。
 
+## 2027-01-01 · Windows 0.3.0 复测、内置麦对照与 Pico H 台架
+
+完整报告与原始计时 JSON、串口日志：[Windows 0.3.0 复测与 Pico H 台架报告](recognition-and-pico-windows-test-2027-01-01.md)。环境：Windows 11 (10.0.26300)、Node v26.15.1、Chrome 159.0.8154.113、Python 3.12.10 venv，提交 `5a7d074`，操作与发声均由真人在原 Windows 测试机完成。
+
+| 检查 | 结果 | 证据范围 |
+| --- | --- | --- |
+| `npm run check` | 大部分通过，卡在 `asr.test.mjs` | tsc、Node 29/29、Pico 仿真 6/6、浏览器 28/28、无模型 6a/6c/6d（进程编号均 1）、`test_transcribe.py` 5/5、`asr-quality` 2/2 均通过；`asr.test.mjs` 在 Chrome fake audio 链路把「下移」听成「下一」，严格相等断言失败（571 ms），规划器拒绝预览、0 错误预览。本机 `demo.wav` PCM SHA-256 前 12 位 `eefaedc231bd`（与 Mac 样本不同源），压力测试完整时长 2/9 |
+| 真实模型取消恢复（单独补跑 `HEIMDALL_REAL_ASR=1`） | 取消恢复通过，未复现持续 503 | 两轮取消（编辑/失焦）后 `generation` 恒 1、worker 进程数恒 1、人工修改保留、草稿为空；第三轮 HTTP 200 正常回填（`readyMs` 41 ms、`releaseMs` 104 ms），因文本漏「移」为「下十二…」被安全拒绝，故原脚本等 `#copy` 超时（非服务故障）。0.2.1 的「连续两次取消后持续 503」在 Windows 真实模型下已修复未复现 |
+| 说话人 A 内置麦（侧键映射 F8） | 3/3 完全命中，锁定正确 | 3 次尝试全部命中并生成 02 预览（均滑到 01 松开），0 拒绝、0 无回填、0 错误预览；`readyMs` 中位 166 ms，`releaseMs` 中位 327 ms，`generation` 恒 1。见 `A-internal.json` |
+| 说话人 B 内置麦（侧键映射 F8） | 前 3 次 1/3 命中；共保留 5 轮 | 前 3 次 1 中 2 拒，后 2 次为补试（1 拒、1 白名单简句 `preview=true`）全部如实保留未删；全部 5 轮安全拒绝 3 次、错误预览/否定丢失/迟到覆盖为 0。见 `B-internal.json` |
+| 蓝牙麦对照 | 本轮未测 | 团队本轮决定不测蓝牙麦，未提供 `A-bluetooth.json` |
+| Pico H 台架（实板） | 01–05 组通过；06 组未通过，停在台架 | CircuitPython 11.0.1，`adafruit_hid` 6.1.10，GP1+GND。01 静置 0 误触、02 短按 10/10、03 长按 5/5、04 快按 20/20、05 超时首对 30002 ms 且 2/2 恢复。06 按住拔插时固件串口侧可恢复短按，但 Windows/Chrome 端出现残留按住连发（repeat 70/52 次）和断连前后事件错配。按指南未做位置筛选。另发现默认挂载 U 盘导致 Windows 自动弹资源管理器抢焦点，已通过板上 `boot.py` 禁用大容量存储解决 |
+
+---
+
 ## 配对试用逐次记录
 
 ```csv

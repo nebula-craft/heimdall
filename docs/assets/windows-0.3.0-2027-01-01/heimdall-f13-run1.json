@@ -1,0 +1,421 @@
+{
+  "source": "browser-f13",
+  "runs": [
+    {
+      "stage": "idle",
+      "expected": 0,
+      "elapsedMs": 32279,
+      "down": 0,
+      "up": 0,
+      "repeats": 0,
+      "holdsMs": [],
+      "errors": [],
+      "events": []
+    },
+    {
+      "stage": "short",
+      "expected": 10,
+      "elapsedMs": 15992,
+      "down": 10,
+      "up": 10,
+      "repeats": 0,
+      "holdsMs": [
+        304,
+        368,
+        360,
+        398,
+        410,
+        328,
+        328,
+        310,
+        312,
+        279
+      ],
+      "errors": [],
+      "events": [
+        {
+          "edge": "down",
+          "atMs": 1061
+        },
+        {
+          "edge": "up",
+          "atMs": 1365
+        },
+        {
+          "edge": "down",
+          "atMs": 2373
+        },
+        {
+          "edge": "up",
+          "atMs": 2741
+        },
+        {
+          "edge": "down",
+          "atMs": 3757
+        },
+        {
+          "edge": "up",
+          "atMs": 4117
+        },
+        {
+          "edge": "down",
+          "atMs": 5110
+        },
+        {
+          "edge": "up",
+          "atMs": 5508
+        },
+        {
+          "edge": "down",
+          "atMs": 6420
+        },
+        {
+          "edge": "up",
+          "atMs": 6830
+        },
+        {
+          "edge": "down",
+          "atMs": 7829
+        },
+        {
+          "edge": "up",
+          "atMs": 8157
+        },
+        {
+          "edge": "down",
+          "atMs": 9053
+        },
+        {
+          "edge": "up",
+          "atMs": 9381
+        },
+        {
+          "edge": "down",
+          "atMs": 10326
+        },
+        {
+          "edge": "up",
+          "atMs": 10636
+        },
+        {
+          "edge": "down",
+          "atMs": 11508
+        },
+        {
+          "edge": "up",
+          "atMs": 11820
+        },
+        {
+          "edge": "down",
+          "atMs": 12678
+        },
+        {
+          "edge": "up",
+          "atMs": 12957
+        }
+      ]
+    },
+    {
+      "stage": "long",
+      "expected": 5,
+      "elapsedMs": 12887,
+      "down": 5,
+      "up": 5,
+      "repeats": 120,
+      "holdsMs": [
+        1235,
+        1302,
+        1353,
+        1272,
+        1215
+      ],
+      "errors": [],
+      "events": [
+        {
+          "edge": "down",
+          "atMs": 909
+        },
+        {
+          "edge": "up",
+          "atMs": 2144
+        },
+        {
+          "edge": "down",
+          "atMs": 3119
+        },
+        {
+          "edge": "up",
+          "atMs": 4421
+        },
+        {
+          "edge": "down",
+          "atMs": 5508
+        },
+        {
+          "edge": "up",
+          "atMs": 6861
+        },
+        {
+          "edge": "down",
+          "atMs": 7958
+        },
+        {
+          "edge": "up",
+          "atMs": 9230
+        },
+        {
+          "edge": "down",
+          "atMs": 10166
+        },
+        {
+          "edge": "up",
+          "atMs": 11381
+        }
+      ]
+    },
+    {
+      "stage": "rapid",
+      "expected": 20,
+      "elapsedMs": 9537,
+      "down": 20,
+      "up": 20,
+      "repeats": 0,
+      "holdsMs": [
+        289,
+        153,
+        127,
+        71,
+        160,
+        79,
+        105,
+        114,
+        161,
+        161,
+        160,
+        175,
+        182,
+        185,
+        266,
+        175,
+        160,
+        327,
+        208,
+        183
+      ],
+      "errors": [],
+      "events": [
+        {
+          "edge": "down",
+          "atMs": 540
+        },
+        {
+          "edge": "up",
+          "atMs": 829
+        },
+        {
+          "edge": "down",
+          "atMs": 940
+        },
+        {
+          "edge": "up",
+          "atMs": 1093
+        },
+        {
+          "edge": "down",
+          "atMs": 1300
+        },
+        {
+          "edge": "up",
+          "atMs": 1427
+        },
+        {
+          "edge": "down",
+          "atMs": 1629
+        },
+        {
+          "edge": "up",
+          "atMs": 1700
+        },
+        {
+          "edge": "down",
+          "atMs": 1869
+        },
+        {
+          "edge": "up",
+          "atMs": 2029
+        },
+        {
+          "edge": "down",
+          "atMs": 2259
+        },
+        {
+          "edge": "up",
+          "atMs": 2338
+        },
+        {
+          "edge": "down",
+          "atMs": 2563
+        },
+        {
+          "edge": "up",
+          "atMs": 2668
+        },
+        {
+          "edge": "down",
+          "atMs": 3235
+        },
+        {
+          "edge": "up",
+          "atMs": 3349
+        },
+        {
+          "edge": "down",
+          "atMs": 3571
+        },
+        {
+          "edge": "up",
+          "atMs": 3732
+        },
+        {
+          "edge": "down",
+          "atMs": 3924
+        },
+        {
+          "edge": "up",
+          "atMs": 4085
+        },
+        {
+          "edge": "down",
+          "atMs": 4283
+        },
+        {
+          "edge": "up",
+          "atMs": 4443
+        },
+        {
+          "edge": "down",
+          "atMs": 4636
+        },
+        {
+          "edge": "up",
+          "atMs": 4811
+        },
+        {
+          "edge": "down",
+          "atMs": 5029
+        },
+        {
+          "edge": "up",
+          "atMs": 5211
+        },
+        {
+          "edge": "down",
+          "atMs": 5411
+        },
+        {
+          "edge": "up",
+          "atMs": 5596
+        },
+        {
+          "edge": "down",
+          "atMs": 5803
+        },
+        {
+          "edge": "up",
+          "atMs": 6069
+        },
+        {
+          "edge": "down",
+          "atMs": 6253
+        },
+        {
+          "edge": "up",
+          "atMs": 6428
+        },
+        {
+          "edge": "down",
+          "atMs": 6644
+        },
+        {
+          "edge": "up",
+          "atMs": 6804
+        },
+        {
+          "edge": "down",
+          "atMs": 7076
+        },
+        {
+          "edge": "up",
+          "atMs": 7403
+        },
+        {
+          "edge": "down",
+          "atMs": 7595
+        },
+        {
+          "edge": "up",
+          "atMs": 7803
+        },
+        {
+          "edge": "down",
+          "atMs": 8036
+        },
+        {
+          "edge": "up",
+          "atMs": 8219
+        }
+      ]
+    },
+    {
+      "stage": "timeout",
+      "expected": 2,
+      "elapsedMs": 36378,
+      "down": 2,
+      "up": 2,
+      "repeats": 894,
+      "holdsMs": [
+        30002,
+        343
+      ],
+      "errors": [],
+      "events": [
+        {
+          "edge": "down",
+          "atMs": 531
+        },
+        {
+          "edge": "up",
+          "atMs": 30533
+        },
+        {
+          "edge": "down",
+          "atMs": 32844
+        },
+        {
+          "edge": "up",
+          "atMs": 33187
+        }
+      ]
+    },
+    {
+      "stage": "reconnect",
+      "expected": 2,
+      "elapsedMs": 27866,
+      "down": 1,
+      "up": 0,
+      "repeats": 134,
+      "holdsMs": [],
+      "errors": [
+        "页面失焦，本组需重测",
+        "结束时未收到松开",
+        "配对数与计划不符"
+      ],
+      "events": [
+        {
+          "edge": "down",
+          "atMs": 13372
+        }
+      ]
+    }
+  ]
+}

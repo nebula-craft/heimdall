@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "timings": [
+    {
+      "key": "F8",
+      "readyMs": 179,
+      "micMs": 170,
+      "releaseMs": 438,
+      "audioMs": 6488,
+      "generation": 1,
+      "exact": true,
+      "preview": true,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 140,
+      "micMs": 133,
+      "releaseMs": 308,
+      "audioMs": 5320,
+      "generation": 1,
+      "exact": true,
+      "preview": true,
+      "article": "02"
+    },
+    {
+      "key": "F8",
+      "readyMs": 166,
+      "micMs": 143,
+      "releaseMs": 327,
+      "audioMs": 5424,
+      "generation": 1,
+      "exact": true,
+      "preview": true,
+      "article": "02"
+    }
+  ]
+}
