@@ -243,6 +243,20 @@ macOS 26.6.2 arm64，Node.js 24.21.0，npm 11.19.0，Chrome 159.0.8154.113。已
 
 [队友 0.4.0 记录](windows-0.4.0-2027-01-01.md)不计为 0.5.0 实测。原 Windows 机器、真人、实体板和系统剪贴板仍按[复测单](next-test.md)核实。拍摄检查点演示时使用独立测试剪贴板。
 
+## 2027-01-01 · 0.5.0 Windows 自动回归（队友回报）
+
+原 Windows 测试机在 `437ac55`（0.5.0 `a47658b`）上跑完 `npm run check`，EXIT=0。**仅自动回归，没有真人麦克风、真实剪贴板或实体板。**
+
+| 阶段 | 结果 |
+| --- | --- |
+| 编译与无模型套件 | `tsc` 通过；Node 39/39（含离线记录复核）；`pico_test.py` 9/9；Chrome（browser/voice/pico/project）42/42；`share.mjs` 通过 |
+| 取消恢复（无模型 / 真实模型） | 无模型通过（首帧 36 ms、回填 10 ms）；真实模型两轮取消后同一 Python 进程，第三轮 200、generation 1、回填 1 次、首帧 41 ms、回填 108 ms，转写为已知句首误识并安全拒绝 |
+| 合成语音（Chrome fake audio） | `asr.test.mjs`：200、generation 1、回填 1 次、首帧 31 ms、回填 115 ms；未逐字命中，拒绝预览、草稿为空、不可复制 |
+| 模型与样本 | `test_transcribe.py` 5/5；`asr-quality` 4/4，错误预览 0；样本 PCM `eefaedc231bd`；完整时长 2/9，裁首 0/2，截尾 0/4；缺 `project.wav` 未跑（预期） |
+| 结论 | 仅 2 条已知 `ASR_MISS`（`asr.test.mjs`、真实模型 `recovery.test.mjs`）记为 TODO，无其他失败 |
+
+六轮读句对照、关麦新版界面与 Pico 02/06 待做，见[记录](windows-0.5.0-2027-01-01.md)。
+
 ## 配对试用逐次记录
 
 ```csv
