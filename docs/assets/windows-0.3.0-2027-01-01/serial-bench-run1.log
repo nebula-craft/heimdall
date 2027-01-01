@@ -1,4 +1,4 @@
-[15:21:31.474] === pyserial logger started -> C:\Users\nebula-craft\Desktop\programs\nexus_hackthon\m01-0.3.0\pico-kit\serial-live.log (no-reset=False) ===
+[15:21:31.474] === pyserial logger started -> [local path omitted] (no-reset=False) ===
 [15:21:31.551] [connected COM3] monitoring...
 [15:21:32.456] ]0;🐍code.py 11.0.1\Traceback (most recent call last):
 [15:21:32.456] File "code.py", line 60, in <module>

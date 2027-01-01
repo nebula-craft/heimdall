@@ -2,13 +2,15 @@
 
 **指给 AI 看，说出怎么改，由你决定改到哪里。**
 
-**[0.3.0 体验与录制指南](docs/checkpoint-3.md) · [看 55 秒演示](docs/checkpoint-2.md) · [下载离线 HTML](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [本机语音版](workers/audio/README.md)**
+**[检查点 3 演示说明](docs/checkpoint-3.md) · [看 55 秒演示](docs/checkpoint-2.md) · [下载离线 HTML](https://github.com/nebula-craft/heimdall/raw/refs/heads/main/dist/Heimdall-demo.html) · [本机语音版](workers/audio/README.md)**
 
 用编程助手做网页时，两个按钮都写着「阅读全文」。想改第二个，常常得先解释位置，再强调手机上别动。Heimdall 让你指着按钮按住 F8、F13 或映射好的鼠标侧键，说「下移十二，不对，十六像素，手机上别动」。松开后，本机中文识别把原话放进可编辑的指令框。页面只预览第二个按钮，距顶部从 24 变为 40 px。你可以按住对比、撤销，或确认复制一份带实例编号和约束的草稿。当前不会写入宿主、发送消息或修改源码。
 
-**0.3.0 加入了「项目要求」。** 打开右上角面板，查看最初的项目原话，试说或输入“播放器也做了吧，放在右下角”。确认后项目草稿保留米白背景和框架限制，旧按钮预览失效。可试框架冲突、撤销或单独复制项目草稿。初始要求取自示例，只在当前页面保存，刷新或重置后回到第一版。
+**0.4.0 支持逐像素微调。** 位移预览后，在「修改范围」里上移或下移 1 px，草稿同步更新，可还原指令值。语音简句或缺少手机端限制时先核对，再点「预览修改」。遇到特定的「下一」「下」句首误识，用户可以手动改开头，页面不会自动补字执行。[Windows 文件复核](docs/windows-2027-01-01.md)说明了为什么要保留截尾和失败轮。
 
-当前只支持带实例标识的示例博客、有限的垂直位移句式、带引号的按钮文案和播放器补充。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。视频使用合成中文音频。[Windows 0.2.1 真人复测](docs/recognition-followup-windows-test-2026-12-29.md)记录的 8 次热转写延迟中位约 0.54 秒，蓝牙麦完全命中 3/8。新版已改进取消和收音准备，Windows 真机结果待补。
+**项目要求** 打开右上角面板，查看最初的项目原话，试说或输入“播放器也做了吧，放在右下角”。确认后项目草稿保留米白背景和框架限制，旧按钮预览失效。可试框架冲突、撤销或单独复制项目草稿。初始要求取自示例，只在当前页面保存，刷新或重置后回到第一版。
+
+当前只支持带实例标识的示例博客、有限的垂直位移句式、带引号的按钮文案和播放器补充。TypeScript 规则处理改口和范围，Chrome MV3 扩展可选，AudioWorklet 采集音频，Python 与 sherpa-onnx 在本机整段识别。语音默认关闭。55 秒旧视频使用合成音频。0.3.0 的 [Windows 复测](docs/windows-2027-01-01.md)中，连续取消后持续 503 未复现。内置麦原定三次里，A 命中 3/3，B 命中 1/3。蓝牙麦本轮未测。Pico H 通过前五组台架，按住拔插仍有事件错配。**本轮真人语音请用 F8 或映射好的侧键，实体 Pico 先关麦测试。**
 
 ## 立刻体验
 
@@ -20,12 +22,12 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-- **使用语音**　按[语音说明](workers/audio/README.md)一次性安装 Python 环境和模型。点击「启用麦克风」授权并等待本机模型准备完成，指向按钮，按住 F8 或 F13，看到「正在收音」再说话。先想好短句，松开核对原话与修改范围。没有模型时可单测音量，无法转写。Mac 若触发播放键请用 Fn + F8。
+- **使用语音**　按[语音说明](workers/audio/README.md)一次性安装 Python 环境和模型。点击「启用麦克风」授权并等待本机模型准备完成，指向按钮，按住 F8 或映射侧键，看到「正在收音」再说话。先想好短句，松开核对原话与修改范围。没有模型时可单测音量，无法转写。Mac 若触发播放键请用 Fn + F8。
 - **复现验证**　有 Python 3.12、Chrome 和 Node.js 的电脑运行 `npm run check -- --no-model`。装好[识别器和合成样本](workers/audio/README.md)后运行 `npm run check`，还会验证真实模型、连续两次取消后的第三次转写及漏字压力测试。全程使用虚拟麦克风。运行 `npm run share` 可重新生成单文件 HTML。
 
 ## 队友测试入口
 
-**[Windows 一键回归与真人麦克风对照](docs/next-test.md)** · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
+**[0.4.0 队友复测单 · Windows、六轮读句与 Pico](docs/next-test.md)** · [Pico H 刷板、计数和联调](docs/pico-bench.md) · [首次测试扩展](docs/team-manual-test.md) · [验收记录](docs/software-checks.md) · [每周进度](docs/weekly-progress.md)
 
 [软件开工手册与十日任务](docs/software-start.md) · [鼠标优先路线图](docs/mouse-first.md) · [产品介绍](docs/product-description.md)
 
