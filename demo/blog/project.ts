@@ -17,6 +17,7 @@ export function projectPanel(cancelInput: () => void, busy: () => boolean, chang
 
   function syncCopy() {
     copy.disabled = copying || busy() || !!input.value.trim()
+    button('clear-followup').disabled = !input.value
   }
 
   function discard() {
@@ -33,11 +34,19 @@ export function projectPanel(cancelInput: () => void, busy: () => boolean, chang
     discard()
     get('project-version').textContent = '第 ' + current.version + ' 版'
     get('project-draft').textContent = projectDraft(current)
+    const position = current.items.find(item => item.id === 'player')?.position
+    button('resume-example').textContent = position ? '移到' + (position === '右下角' ? '左下角' : '右下角') : '恢复播放器'
+    button('defer-example').hidden = !position
     const sources = get('project-sources')
     sources.replaceChildren()
     for (const seg of current.segments) {
       const li = document.createElement('li')
+      const cited = current.items.filter(item => item.segmentId === seg.id && item.state !== 'withdrawn')
       li.textContent = seg.text
+      if (!cited.length) {
+        li.className = 'old-source'
+        li.append('（已替换）')
+      }
       sources.append(li)
     }
     const withdrawn = current.items.find(i => i.state === 'withdrawn')
@@ -73,15 +82,26 @@ export function projectPanel(cancelInput: () => void, busy: () => boolean, chang
   button('close-project').onclick = close
   modal.oncancel = e => { e.preventDefault(); close() }
   input.oninput = () => { cancelInput(); discard() }
-  button('resume-example').onclick = () => {
+  function example(text: string) {
     cancelInput()
-    input.value = '播放器也做了吧，放在右下角'
+    input.value = text
     review()
   }
-  button('conflict-example').onclick = () => {
+  button('resume-example').onclick = () => {
+    const position = current.items.find(item => item.id === 'player')?.position
+    example(!position ? '播放器也做了吧，放在右下角' : position === '右下角' ? '播放器移到左下角' : '播放器移到右下角')
+  }
+  button('background-example').onclick = () => {
+    const color = current.items.find(item => item.id === 'background')?.value
+    example('背景用黑色，不对，改成' + (color === '浅蓝色' ? '米白色' : '浅蓝色'))
+  }
+  button('defer-example').onclick = () => example('播放器先别做')
+  button('conflict-example').onclick = () => example('这次直接用一个第三方 UI 框架')
+  button('clear-followup').onclick = () => {
     cancelInput()
-    input.value = '这次直接用一个第三方 UI 框架'
-    review()
+    input.value = ''
+    discard()
+    input.focus()
   }
   button('review-project').onclick = () => { cancelInput(); review() }
   apply.onclick = () => {

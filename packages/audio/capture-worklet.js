@@ -19,7 +19,9 @@ class Capture extends AudioWorkletProcessor {
       power += value * value
       pcm[i] = Math.round(value * 32767)
     }
-    this.port.postMessage({ pcm, rms: Math.sqrt(power / samples.length) }, [pcm.buffer])
+    // AudioContext time is sample-based. A busy page can receive this message
+    // after keyup, even though the block was captured while the key was down.
+    this.port.postMessage({ frame: currentFrame, pcm, rms: Math.sqrt(power / samples.length) }, [pcm.buffer])
     return true
   }
 }

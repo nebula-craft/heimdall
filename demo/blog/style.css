@@ -154,3 +154,46 @@ dialog p { color:#4c605a; font-size:13px }
   #trial:not([hidden]) ~ .paper .entries { padding-block:16px 6px }
   #trial:not([hidden]) ~ .paper article { min-height:120px; padding-bottom:16px }
 }
+
+/* Project colors apply only to the article list, leaving the cover artwork intact. */
+.paper[data-color="浅蓝色"] { background:#e5f2fb }
+.paper[data-color="白色"] { background:#fff }
+.paper[data-color="浅灰色"] { background:#edf0f2 }
+.paper[data-color="黑色"] { background:#181e20 }
+.paper[data-color="黑色"] .entries { color:#f7f8f5 }
+.paper[data-color="黑色"] .entries :is(p,small) { color:#c2cec7 }
+.paper[data-color="黑色"] article button { background:#ccede1; color:#153a31 }
+#clear-followup,#inspect,#inspect-toggle { padding:5px 10px; font-size:13px; color:var(--green) }
+#clear-followup:disabled { display:none }
+#inspect { margin-top:10px }
+#project-voice,#project-dialog .examples { flex-wrap:wrap; gap:7px }
+#project-dialog .examples button { padding-inline:7px }
+.old-source { color:var(--muted) }
+#inspection { width:min(1080px,95vw) }
+#inspect-result { padding:10px 14px; background:#e8f5f0; color:#075442; font-size:15px; font-weight:600; border-radius:7px }
+#inspect-result.error { color:#96371e; background:#fff4dc }
+.screens { display:grid; grid-template-columns:minmax(0,600fr) minmax(0,390fr); gap:24px; margin-block:18px 24px; align-items:start }
+.screens h3 { margin:0 0 8px; font-size:16px }
+.screens small { margin-inline-start:8px; color:var(--muted) }
+.screen { position:relative; overflow:hidden; background:#edf0ee; border-radius:10px }
+.screen iframe { display:block; border:none; transform-origin:top left; pointer-events:none }
+.screens p { display:flex; gap:4px 20px; flex-wrap:wrap; margin-top:8px; font-variant-numeric:tabular-nums; font-size:14px; overflow-wrap:anywhere }
+.screens p span { max-width:100% }
+.inspect-actions { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap }
+#inspect-toggle { flex:none }
+body.screen-sample { overflow:hidden }
+.screen-sample main { min-height:0 }
+.screen-sample .canvas { padding-block:15px }
+.screen-sample article button[aria-pressed=true] { outline-offset:3px }
+@media(max-width:800px) {
+  .screens { grid-template-columns:minmax(0,1fr); gap:18px }
+  .screen { margin-inline:auto }
+}
+@media(max-width:420px) {
+  header { gap:6px }
+  .status { font-size:12px }
+  #open-project { padding-inline:7px }
+  .heading { flex-wrap:wrap }
+  #inspection { padding:14px }
+  .examples { gap:6px }
+}

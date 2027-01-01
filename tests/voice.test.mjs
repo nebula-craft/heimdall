@@ -57,6 +57,12 @@ test('按住说话与释放保护', async t => {
         constructor(...args) {
           super(...args)
           window.worklets.push(this)
+          this.samples = 0
+          this.audible = 0
+          this.port.addEventListener('message', ({ data }) => {
+            this.samples += data.pcm.length
+            if (data.rms > 0.005) this.audible += data.pcm.length
+          })
         }
       }
       const media = navigator.mediaDevices
@@ -211,6 +217,49 @@ test('按住说话与释放保护', async t => {
     assert.match(await page.textContent('#voice-status'), /未转写/)
     assert.deepEqual(posts, [])
     assert.ok(await page.isDisabled('#copy'))
+  })
+
+  await t.test('松键立刻停麦，收齐已排队的音频，丢帧、超时或失焦均不转写残句', async t => {
+    const { page, arm, press, finish, posts } = await setup(t)
+    await arm()
+    for (const [index, mode] of ['timeout', 'blur', 'complete', 'gap'].entries()) {
+      await page.fill('#instruction', '保留手写内容')
+      await press()
+      await page.waitForFunction(() => window.worklets.at(-1).audible >= 1600)
+      // Queue actual worklet messages behind the keyup handler. Keep the audio
+      // thread running normally and avoid a wall-clock race with the test driver.
+      const before = await page.evaluate(mode => {
+        const node = window.worklets.at(-1)
+        const receive = node.port.onmessage
+        const queue = []
+        window.pendingFrames = 0
+        node.port.onmessage = event => { window.pendingFrames = queue.push(event) }
+        window.addEventListener('keyup', () => {
+          window.stoppedAtRelease = window.tracks.at(-1).readyState === 'ended'
+          if (mode === 'timeout') return
+          if (mode === 'blur') window.dispatchEvent(new Event('blur'))
+          if (mode === 'gap') queue.shift()
+          if (node.port.onmessage) node.port.onmessage = receive
+          for (const event of queue) receive(event)
+        }, { once: true })
+        return node.samples
+      }, mode)
+      await page.waitForFunction(() => window.pendingFrames >= 20)
+      await finish()
+      assert.ok(await page.evaluate(() => window.stoppedAtRelease))
+      await page.waitForFunction(n => Number(document.querySelector('#attempt-count').textContent) === n, index + 1)
+      if (mode === 'complete') {
+        // At least 100 ms of the queued 160 ms must make it into the request.
+        assert.ok(posts[0] / 2 >= before + 1600)
+        assert.equal(await page.inputValue('#instruction'), transcript)
+      } else {
+        assert.equal(await page.inputValue('#instruction'), '保留手写内容')
+        assert.ok(await page.isDisabled('#copy'))
+      }
+    }
+    assert.equal(posts.length, 1)
+    const { timings } = await exported(page)
+    assert.deepEqual(timings.map(t => t.outcome), ['device', 'cancelled', 'filled', 'device'])
   })
 
   await t.test('Chrome 模拟 F13 经扩展锁定、松开、转写，识别器忙时可直接重试', async t => {

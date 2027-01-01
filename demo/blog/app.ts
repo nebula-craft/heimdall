@@ -2,6 +2,7 @@ import { VoiceInput } from '../../packages/audio/voice.js'
 import { buttonRules, type Brief } from '../../packages/core/brief.js'
 import { directionEdit, needsVoiceReview, type Target, type Plan } from '../../packages/core/change.js'
 import { recordTurn, trial, trialStopped } from './turns.js'
+import { inspection, matchesPage } from './inspection.js'
 import { projectPanel } from './project.js'
 import {
   approveOperation,
@@ -24,6 +25,7 @@ const copy = button('copy')
 const undo = button('undo')
 const receipt = get('receipt')
 if (trial) {
+  button('open-project').hidden = true
   instruction.value = ''
   receipt.textContent = '对照期间不复制。请按题目读句，最后导出本组 JSON。'
 }
@@ -50,6 +52,8 @@ const project = projectPanel(() => {
 })
 
 function showRules(brief: Brief) {
+  const color = brief.items.find(item => item.id === 'background')!.value
+  document.querySelector<HTMLElement>('.paper')!.dataset.color = color
   get('protections').replaceChildren(...buttonRules(brief).map(rule => {
     const li = document.createElement('li')
     li.textContent = rule
@@ -58,7 +62,21 @@ function showRules(brief: Brief) {
 }
 showRules(project.brief)
 
+const audit = inspection()
+button('inspect').onclick = () => {
+  if (!operation?.plan || comparing || trial || !valid()) return
+  interrupt()
+  const snapshot = operation
+  audit.open(operation.plan, () => {
+    if (operation !== snapshot) return
+    resetPreview()
+    error('两个视口的核对未通过。预览已撤销，请重新核对。')
+  })
+}
+
 function resetPreview(invalidateOperation = true) {
+  audit.close()
+  button('inspect').hidden = true
   get('adjust').hidden = true
   editDirection.hidden = true
   editDirection.onclick = null
@@ -140,6 +158,7 @@ function paint(original: boolean) {
   const { change } = preview
   comparing = original
   copy.disabled = original || trial
+  button('inspect').disabled = original
   if (change.kind === 'offset') node.style.setProperty('--heimdall-preview-delta', (original ? 0 : change.delta) + 'px')
   else text.textContent = original ? target.label : change.value
 }
@@ -196,6 +215,7 @@ function previewChange(spoken = false) {
 }
 
 function describePlan({ change, target, scope, diff, draft }: Plan) {
+  button('inspect').hidden = trial
   get('scope').textContent = scope
   get('diff').textContent = diff
   get('draft').textContent = draft
@@ -278,6 +298,11 @@ document.addEventListener('visibilitychange', release)
 
 copy.onclick = async () => {
   if (trial || !operation?.plan || comparing || !valid()) return
+  if (!matchesPage(operation.plan)) {
+    resetPreview()
+    error('实际位置或文案与草稿不符，已停止复制。请重新选择。')
+    return
+  }
   const snapshot = approveOperation(operation, pageRevision)
   operation = snapshot
   const draft = snapshot.plan!.draft
@@ -375,6 +400,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) inter
 let beforeKey: Operation | undefined
 window.addEventListener('keydown', e => {
   if (!e.isTrusted || !triggerKeys.has(e.key)) return
+  if (audit.modal.open) {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    return
+  }
   if (!project.modal.open && trial && (trialStopped() || (voice.busy && pressTimer === undefined))) {
     e.preventDefault()
     e.stopImmediatePropagation()

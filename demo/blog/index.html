@@ -88,6 +88,7 @@
           <button id="restore-distance">还原指令值</button>
         </div>
         <p id="scope"></p>
+        <button id="inspect" aria-haspopup="dialog" hidden>核对桌面与手机</button>
         <ul id="protections"></ul>
       </section>
       <details id="details" hidden>
@@ -107,12 +108,35 @@
       </details>
     </aside>
   </main>
+  <dialog id="inspection" aria-labelledby="inspection-title">
+    <div class="heading">
+      <h2 id="inspection-title">桌面与手机</h2>
+      <button id="inspect-close" autofocus>返回预览</button>
+    </div>
+    <p id="inspect-result" role="status"></p>
+    <div class="screens">
+      <section id="wide">
+        <h3>桌面 <small>960 px</small></h3>
+        <div class="screen"></div>
+        <p></p>
+      </section>
+      <section id="narrow">
+        <h3>手机 <small>390 px</small></h3>
+        <div class="screen"></div>
+        <p></p>
+      </section>
+    </div>
+    <div class="inspect-actions">
+      <p>同一份样式在两个浏览器视口中渲染，仅展示文章区。数值为按钮上边缘距卡片顶部的 CSS 像素。</p>
+      <button id="inspect-toggle" disabled>查看修改前</button>
+    </div>
+  </dialog>
   <dialog id="project-dialog" aria-labelledby="project-title">
     <div class="heading">
       <h2 id="project-title">项目要求 <span id="project-version"></span></h2>
       <button id="close-project">返回博客</button>
     </div>
-    <p>以下是示例博客的本地草稿。项目要求与文章按钮分开，刷新页面会重置。</p>
+    <p>仅在本页保存。背景色会在文章区预览，播放器只记入草稿。</p>
     <pre id="project-draft" tabindex="0"></pre>
     <div class="project-tools">
       <details>
@@ -124,13 +148,16 @@
     </div>
     <div class="instruction-heading" id="project-voice">
       <label for="followup">补充一句</label>
+      <button id="clear-followup" disabled>清空补充</button>
     </div>
     <div id="project-audio"></div>
     <p id="project-probe"></p>
     <textarea id="followup" rows="2" maxlength="180" placeholder="例如，播放器也做了吧，放在右下角"></textarea>
     <div class="examples">
-      <button id="resume-example">试用恢复播放器</button>
-      <button id="conflict-example">试用框架冲突</button>
+      <button id="resume-example">恢复播放器</button>
+      <button id="background-example">背景改口</button>
+      <button id="defer-example" hidden>暂缓播放器</button>
+      <button id="conflict-example">框架冲突</button>
     </div>
     <div class="actions">
       <button id="review-project">预览补充</button>

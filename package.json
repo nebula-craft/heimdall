@@ -1,6 +1,6 @@
 {
   "name": "heimdall",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "build": "tsc",
     "dev": "npm run build && node scripts/serve.mjs",
     "share": "npm run build && node scripts/share.mjs",
-    "test": "npm run build && node --test tests/core.test.mjs tests/service.test.mjs tests/brief.test.mjs tests/draft.test.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs tests/service.test.mjs tests/brief.test.mjs tests/draft.test.mjs tests/review.test.mjs",
     "test:browser": "npm run share && node --test --test-concurrency=1 tests/browser.test.mjs tests/voice.test.mjs tests/pico.test.mjs tests/project.test.mjs",
     "test:asr": "npm run build && node --test tests/asr.test.mjs",
     "test:recovery": "npm run build && node --test tests/recovery.test.mjs",

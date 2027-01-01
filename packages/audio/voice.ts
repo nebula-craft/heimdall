@@ -174,11 +174,13 @@ export class VoiceInput {
   async finish(released = performance.now()) {
     const press = this.active
     if (!press) return
-    const pcm = press.finish(released)
     this.level.hidden = true
     if (!this.recognizing) return this.cancel('音轨已释放。仅测试音量，未转写，请用文字预览。', 'level')
-    if (!pcm) return this.cancel(`未听清，请按住 ${press.key}，看到收音提示后再说。`, 'quiet')
     this.message('已松开 · 正在本机转写…')
+    const pcm = await press.finish(released)
+    if (this.active !== press) return
+    if (pcm === null) return this.cancel('收音不完整，已丢弃本次输入，请重试或打字。', 'device')
+    if (!pcm) return this.cancel(`未听清，请按住 ${press.key}，看到收音提示后再说。`, 'quiet')
     let result
     try {
       const response = await fetch('/api/voice', {
@@ -211,6 +213,8 @@ class Press {
   private stream?: MediaStream
   private source?: MediaStreamAudioSourceNode
   private worklet?: AudioWorkletNode
+  private firstFrame?: number
+  private draining?: { until: number; end: () => void }
   private samples = new Int16Array(rate * 30)
   private length = 0
   private audible = 0
@@ -244,8 +248,13 @@ class Press {
       if (this.closed) return
       const worklet = this.worklet = new AudioWorkletNode(context, 'heimdall-capture', { numberOfOutputs: 0 })
       worklet.onprocessorerror = () => { if (!this.closed) fail() }
-      worklet.port.onmessage = ({ data: { rms, pcm } }) => {
+      worklet.port.onmessage = ({ data: { frame, rms, pcm } }: MessageEvent<{
+        frame: number; rms: number; pcm: Int16Array
+      }>) => {
         if (this.closed) return
+        this.firstFrame ??= frame
+        // Never splice the two ends of an interrupted utterance together.
+        if (frame !== this.firstFrame + this.length) return fail()
         // Announce capture only when the worklet has actually delivered a frame.
         if (!this.length) ready()
         if (this.length + pcm.length > this.samples.length) return fail()
@@ -253,6 +262,7 @@ class Press {
         this.length += pcm.length
         if (rms > 0.005) this.audible += pcm.length
         meter(rms)
+        if (this.draining && this.length >= this.draining.until) this.draining.end()
       }
       this.source = context.createMediaStreamSource(stream)
       this.source.connect(worklet)
@@ -261,17 +271,40 @@ class Press {
     }
   }
 
-  finish(released: number) {
+  async finish(released: number) {
     this.released = released
-    // Reject short taps and near-silence rather than passing a placeholder to the planner.
-    const pcm = this.audible >= rate * 0.08 ? this.samples.slice(0, this.length) : undefined
+    const worklet = this.worklet
+    if (!worklet || this.firstFrame === undefined) {
+      this.dispose()
+      return
+    }
+    // A keyup can jump ahead of queued MessagePort events. Stop the physical
+    // input immediately, then accept only frames up to the release boundary.
+    const delay = Math.max(0, performance.now() - released)
+    const until = Math.max(0, Math.round((worklet.context.currentTime - delay / 1000) * rate) - this.firstFrame)
+    this.stopInput()
+    if (this.length < until) {
+      await new Promise<void>(resolve => {
+        const timeout = window.setTimeout(resolve, 250)
+        this.draining = { until, end: () => { clearTimeout(timeout); resolve() } }
+      })
+      if (this.closed) return
+    }
+    // Ignore the tail of a block straddling release. Don't send an incomplete
+    // prefix or a sub-100 ms tap that the recognizer cannot process.
+    if (this.length < until) {
+      this.dispose()
+      return null
+    }
+    this.audible -= Math.max(0, this.length - until)
+    this.length = Math.min(this.length, until)
+    const pcm = this.length >= rate * 0.1 && this.audible >= rate * 0.08
+      ? this.samples.slice(0, this.length) : undefined
     this.dispose()
     return pcm
   }
 
-  dispose() {
-    if (this.closed) return
-    this.closed = true
+  private stopInput() {
     if (this.stream) {
       for (const track of this.stream.getTracks()) track.onended = track.onmute = null
       stop(this.stream)
@@ -279,6 +312,14 @@ class Press {
     }
     this.source?.disconnect()
     this.source = undefined
+  }
+
+  dispose() {
+    if (this.closed) return
+    this.closed = true
+    this.stopInput()
+    this.draining?.end()
+    this.draining = undefined
     if (this.worklet) {
       this.worklet.onprocessorerror = this.worklet.port.onmessage = null
       this.worklet.port.postMessage('stop')

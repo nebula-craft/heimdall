@@ -27,7 +27,7 @@ function run(command, args, extra = {}, failures) {
 const node = (args, env) => run(process.execPath, args, env)
 
 node(['node_modules/typescript/bin/tsc'])
-node(['--test', 'tests/core.test.mjs', 'tests/service.test.mjs', 'tests/brief.test.mjs', 'tests/draft.test.mjs'])
+node(['--test', 'tests/core.test.mjs', 'tests/service.test.mjs', 'tests/brief.test.mjs', 'tests/draft.test.mjs', 'tests/review.test.mjs'])
 run(python, ['tests/pico_test.py', '-v'])
 node(['scripts/share.mjs'])
 node(['--test', '--test-concurrency=1', 'tests/browser.test.mjs', 'tests/voice.test.mjs', 'tests/pico.test.mjs', 'tests/project.test.mjs'])
