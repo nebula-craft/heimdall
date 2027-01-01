@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">外接按钮开口座的测量与装配示意</title>
+  <desc id="desc">左图从拇指看向按头，开关的固定外壳嵌在三面围挡中，开口朝出线端。右图从出线端看，外壳由两侧支承，按头保持自由，背部引线从中央凹槽出线。示意图不按比例。</desc>
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 7 4 0 8Z" fill="#35596a"/>
+    </marker>
+    <marker id="push" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
+      <path d="M0 0 7 4 0 8Z" fill="#b94e1b"/>
+    </marker>
+    <style>
+      text {font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Hiragino Sans GB", sans-serif; fill:#163548; font-size:20px}
+      .cap {font-size:24px; font-weight:600}
+      .note {font-size:18px;fill:#476273}
+      .dim {stroke:#35596a;stroke-width:1.7;fill:none;marker-start:url(#arr);marker-end:url(#arr)}
+      .ref {stroke:#7796a4;stroke-width:1.5;fill:none}
+      .seat {stroke:#12695c;stroke-width:2.5;fill:#83d4b9;stroke-linejoin:round}
+      .body {stroke:#36536a;stroke-width:2.4;fill:#e0eaf1}
+      .key {stroke:#a4461e;stroke-width:2.4;fill:#ffc490}
+      .textkey {fill:#883715;font-weight:600}
+      .strong {font-weight:600}
+    </style>
+  </defs>
+  <rect width="1120" height="560" rx="16" fill="#f8fafb"/>
+  <path d="M539 33V475M30 486H1090" stroke="#cedbe1" stroke-width="2"/>
+  <text class="cap" x="36" y="53">从拇指一侧看</text>
+  <text x="36" y="84" class="note">用卡尺量固定外壳，避开活动按头</text>
+  <text class="cap" x="577" y="53">从出线端看</text>
+  <text x="577" y="84" class="note">图示为背部出线，平底侧出线可取消中央槽</text>
+  <!-- Plan view. The cable leaves through the open end at -Y. -->
+  <rect x="120" y="160" width="288" height="242" rx="15" fill="#def3ec"/>
+  <path class="seat" d="M120 387V175Q120 160 135 160H393Q408 160 408 175V387Q408 402 393 402H372V196H156V402H135Q120 402 120 387Z"/>
+  <path d="M242 374V445M269 374V445" fill="none" stroke="#506274" stroke-width="10" stroke-linecap="round"/>
+  <rect class="body" x="170" y="210" width="188" height="192" rx="5"/>
+  <circle class="key" cx="264" cy="300" r="50"/>
+  <text x="264" y="308" class="textkey" text-anchor="middle">按头</text>
+  <path class="ref" d="M170 151V120M358 151V120M109 210H66M109 402H66"/>
+  <path class="dim" d="M170 133H358M79 210V402"/>
+  <text class="strong" text-anchor="middle" x="264" y="124">W</text>
+  <text class="strong" text-anchor="middle" x="57" y="313">L</text>
+  <path class="ref" d="M365 271V237L420 201H477"/>
+  <circle cx="365" cy="271" r="4" fill="#35596a"/>
+  <text x="423" y="192">单边 g</text>
+  <text x="264" y="378" text-anchor="middle">固定外壳</text>
+  <path d="M303 415V452" stroke="#35596a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="321" y="443">开口朝线</text>
+  <!-- End section. Walls terminate below the top of the stationary body. -->
+  <rect x="639" y="408" width="376" height="13" rx="3" fill="#e4d4ae"/>
+  <path d="M604 449Q826 413 1050 449" fill="none" stroke="#78909e" stroke-width="4"/>
+  <rect class="body" x="700" y="200" width="254" height="130" rx="4"/>
+  <rect class="key" x="786" y="154" width="82" height="46" rx="4"/>
+  <path d="M827 107V144" fill="none" stroke="#b94e1b" stroke-width="3" marker-end="url(#push)"/>
+  <text x="852" y="130" class="textkey">按压方向</text>
+  <path class="seat" d="M640 263H685V330H776V374H878V330H969V263H1014V408H640Z"/>
+  <text text-anchor="middle" x="827" y="258">开关固定外壳</text>
+  <text text-anchor="middle" x="827" y="288" class="note">两侧承力</text>
+  <circle cx="808" cy="351" r="11" fill="#506274"/>
+  <circle cx="846" cy="351" r="11" fill="#506274"/>
+  <path class="ref" d="M689 200H602M630 330H602M1024 263H1068M1024 330H1068"/>
+  <path class="dim" d="M615 200V330M1055 263V330"/>
+  <text class="strong" text-anchor="middle" x="593" y="271">H</text>
+  <text text-anchor="middle" x="1054" y="248">围挡</text>
+  <text text-anchor="middle" x="827" y="470">可移胶垫贴合鼠侧，先检查曲面间隙</text>
+  <rect x="40" y="512" width="22" height="20" rx="3" class="seat"/>
+  <text x="74" y="530">打印件</text>
+  <rect x="213" y="512" width="22" height="20" rx="3" class="body"/>
+  <text x="247" y="530">原开关</text>
+  <rect x="383" y="512" width="22" height="20" rx="3" class="key"/>
+  <text x="417" y="530">活动件</text>
+  <rect x="552" y="512" width="22" height="20" rx="3" fill="#506274"/>
+  <text x="586" y="530">绝缘引线</text>
+  <text class="note" text-anchor="end" x="1080" y="530">示意图 · 不按比例</text>
+</svg>
